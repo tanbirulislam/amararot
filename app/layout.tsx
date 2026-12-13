@@ -1,18 +1,35 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { Toaster } from 'sonner';
 import PrintHost from '@/src/components/common/PrintHost';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_NAME_EN, SITE_URL, THEME_COLOR } from '@/src/lib/site';
 import './globals.css';
 
+const DEFAULT_TITLE = `${SITE_NAME} - পান আড়ত হিসাব | ${SITE_NAME_EN}`;
+
+// The favicon and the share image come from the metadata files in app/.
 export const metadata: Metadata = {
-  title: 'বিসমিল্লাহ ও খাজা আজমির পান আড়ত - Toka Hisab',
-  description:
-    'বিসমিল্লাহ ও খাজা আজমির পান আড়ত - প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর, প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর। দৈনিক টোকা ও খতিয়ান হিসাব।',
+  metadataBase: new URL(SITE_URL),
+  title: { default: DEFAULT_TITLE, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: ['আমার আড়ত', 'Amar Arot', 'পান আড়ত', 'টোকা হিসাব', 'চালান', 'কটিয়ান', 'দাগ সমিতি', 'আড়ত হিসাব', 'paan arot accounting'],
+  alternates: { canonical: '/' },
   openGraph: {
-    title: 'বিসমিল্লাহ ও খাজা আজমির পান আড়ত - Toka Hisab',
-    description:
-      'বিসমিল্লাহ ও খাজা আজমির পান আড়ত - প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর, প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর। দৈনিক টোকা ও খতিয়ান হিসাব।',
+    type: 'website',
+    url: '/',
+    siteName: SITE_NAME,
+    title: DEFAULT_TITLE,
+    description: SITE_DESCRIPTION,
+    locale: 'bn_BD',
   },
+  twitter: { card: 'summary_large_image', title: DEFAULT_TITLE, description: SITE_DESCRIPTION },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: THEME_COLOR,
+  colorScheme: 'light',
 };
 
 export default function RootLayout({

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { FileQuestion, House } from 'lucide-react';
 
-export const metadata = { title: 'পেজ পাওয়া যায়নি - টোকা হিসাব' };
+export const metadata = { title: 'পেজ পাওয়া যায়নি', robots: { index: false } };
 
 export default function NotFound() {
   return (
