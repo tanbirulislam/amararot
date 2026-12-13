@@ -7,6 +7,7 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     service: 'toka-hisab-erp',
+    deploy: 'auto-deploy-v1',
     database,
     timestamp: new Date().toISOString(),
   });
