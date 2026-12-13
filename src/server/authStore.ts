@@ -660,24 +660,39 @@ export class AuthStore {
    * A valid token whose session is not in memory yet (issued by another server instance after this
    * one hydrated): load that one session from MongoDB. Returns true when it was found and is live.
    */
-  public async loadSessionFromMongo(token: string): Promise<boolean> {
-    if (!isMongoConfigured()) return false;
+  public async loadSessionFromMongo(token: string): Promise<'found' | 'missing' | 'error'> {
+    if (!isMongoConfigured()) return 'missing';
     const verified = verifySignedToken(token);
-    if (!verified || this.registry.sessions[verified.sid]) return false;
+    if (!verified || this.registry.sessions[verified.sid]) return 'missing';
     try {
       const db = await getMongoDb();
-      if (!db) return false;
+      if (!db) return 'error';
       const sess = await db
         .collection<ServerSessionRecord>('sessions')
         .findOne({ sessionId: verified.sid }, { projection: { _id: 0 } });
-      if (!sess || sess.userId !== verified.uid || sess.expiresAt <= Date.now()) return false;
+      if (!sess || sess.userId !== verified.uid || sess.expiresAt <= Date.now()) return 'missing';
       this.registry.sessions[sess.sessionId] = sess;
       this.hydratedSessionIds.add(sess.sessionId);
-      return true;
+      return 'found';
     } catch (err) {
+      // A database hiccup is not a logout: the caller answers 503 so the client keeps its session.
       console.warn('[AuthStore/MongoDB] session lookup warning:', err);
-      return false;
+      return 'error';
     }
+  }
+
+  /**
+   * Sliding expiry: a session used within its last half gets a fresh 30-day lifetime and a new token,
+   * so people who use the app regularly are never logged out. Returns null when no renewal is due.
+   */
+  public renewSessionIfDue(sessionId: string): { token: string; expiresAt: number } | null {
+    const sess = this.registry.sessions[sessionId];
+    if (!sess) return null;
+    const now = Date.now();
+    if (sess.expiresAt - now > SESSION_TTL_MS / 2) return null;
+    sess.expiresAt = now + SESSION_TTL_MS;
+    this.persistRegistry();
+    return { token: signTokenPayload(sess.sessionId, sess.userId, sess.expiresAt), expiresAt: sess.expiresAt };
   }
 
   public authenticateToken(token: string): {
@@ -914,6 +929,8 @@ export class AuthStore {
       address?: string;
       founder?: string;
       marka?: string;
+      proxyName?: string;
+      altPhone?: string;
       adminDisplayName?: string;
       adminUsername?: string;
       adminMobile?: string;
@@ -932,6 +949,8 @@ export class AuthStore {
     if (updates.address !== undefined) arot.address = updates.address.trim();
     if (updates.founder !== undefined) arot.founder = updates.founder.trim();
     if (updates.marka !== undefined) arot.marka = updates.marka.trim();
+    if (updates.proxyName !== undefined) arot.proxyName = updates.proxyName.trim();
+    if (updates.altPhone !== undefined) arot.altPhone = updates.altPhone.trim();
     arot.updatedAt = now;
 
     let admin = this.registry.users.find((u) => u.arotId === arotId && u.role === 'arot_admin');

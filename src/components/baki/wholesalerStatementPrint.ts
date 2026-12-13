@@ -22,6 +22,7 @@ import { formatCustomerCode } from '../../utils/calculations';
 import { PAN_LEAF_HEADER_LOGO_SVG } from '../chalan/chalanManager';
 import { KOTIYAN_PAN_LEAF_WATERMARK_SVG } from '../kotiyan/kotiyanManager';
 import type { Customer, DueEntry, PaymentEntry } from '../../types/index';
+import { printHtmlDocument } from '@/src/lib/print/printDocument';
 
 export type StatementOption = 'full' | 'single_day';
 
@@ -677,46 +678,9 @@ export function handlePrintWholesalerStatement(): void {
   const data = generateStatementData(statementActiveCustomerId, currentStatementOption, chosenDate);
   const html = buildWholesalerStatementHtml(data);
 
-  let printWindow: Window | null = null;
-  try {
-    printWindow = window.open('', '_blank');
-  } catch (e) {
-    console.error('window.open failed:', e);
-  }
-
-  if (printWindow) {
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
-    setTimeout(() => {
-      try {
-        printWindow?.focus();
-        printWindow?.print();
-      } catch (err) {
-        console.error('print failed:', err);
-      }
-    }, 300);
-  } else {
-    // Fallback: render into an invisible iframe or print page
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.top = '0';
-    iframe.style.left = '0';
-    iframe.style.width = '1px';
-    iframe.style.height = '1px';
-    iframe.style.opacity = '0.01';
-    document.body.appendChild(iframe);
-    const doc = iframe.contentWindow?.document;
-    if (doc) {
-      doc.open();
-      doc.write(html);
-      doc.close();
-      setTimeout(() => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => document.body.removeChild(iframe), 2000);
-      }, 400);
-    }
+  // Printed through react-to-print (see PrintHost); the statement has no print script of its own.
+  if (!printHtmlDocument(html, { selfPrinting: false })) {
+    toast.error('প্রিন্ট শুরু করা যায়নি, পেজ রিফ্রেশ করে আবার চেষ্টা করুন।');
   }
 
   closeWholesalerStatementModal();

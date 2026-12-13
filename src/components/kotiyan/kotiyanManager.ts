@@ -30,6 +30,7 @@ import { getTokaDateFilterState } from '../toka/tokaManager';
 import { PAN_LEAF_HEADER_LOGO_SVG } from '../chalan/chalanManager';
 import { showToast } from '../baki/bakiManager';
 import type { KotiyanCustomerGroup, KotiyanPaperSize, KotiyanTransaction, Kachi } from '../../types/index';
+import { printHtmlDocument } from '@/src/lib/print/printDocument';
 
 export type { KotiyanPaperSize };
 
@@ -2525,15 +2526,13 @@ export function renderKotiyanView(): void {
   updateKotiyanPaperSizeUI();
 }
 
-function renderKotiyanPrintRowsHtml(transactions: KotiyanTransaction[], startSerial: number = 1): string {
+function renderKotiyanPrintRowsHtml(transactions: KotiyanTransaction[]): string {
   return transactions
-    .map((tx, idx) => {
-      const serialNum = startSerial + idx;
+    .map((tx) => {
       const writerDisplay = tx.recordedBy && tx.recordedBy.trim() ? escapeHtml(tx.recordedBy.trim()) : '';
       const kachiOnlyName = escapeHtml(tx.kachiName || '');
       return `
         <tr>
-          <td class="col-k-sn print:[#view-kotiyan.active_&]:w-[8.5%]! print:[#view-kotiyan.active_&]:text-[12.5px]! print:[#view-kotiyan.active_&]:font-bold! print:[#view-kotiyan.active_&]:text-center! print:[body.is-printing-kotiyan_&]:w-[8.5%]! print:[body.is-printing-kotiyan_&]:text-[12.5px]! print:[body.is-printing-kotiyan_&]:font-bold! print:[body.is-printing-kotiyan_&]:text-center! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[13.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[13.5px]!">${toBengaliNumber(serialNum)}</td>
           <td class="col-k-writer print:[#view-kotiyan.active_&]:w-[17.5%]! print:[#view-kotiyan.active_&]:text-[12.5px]! print:[#view-kotiyan.active_&]:font-semibold! print:[body.is-printing-kotiyan_&]:w-[17.5%]! print:[body.is-printing-kotiyan_&]:text-[12.5px]! print:[body.is-printing-kotiyan_&]:font-semibold! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[13.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[13.5px]!" title="লেখক: ${writerDisplay}">${writerDisplay}</td>
           <td class="col-k-kachi print:[#view-kotiyan.active_&]:w-[22%]! print:[#view-kotiyan.active_&]:text-[12.5px]! print:[#view-kotiyan.active_&]:font-semibold! print:[body.is-printing-kotiyan_&]:w-[22%]! print:[body.is-printing-kotiyan_&]:text-[12.5px]! print:[body.is-printing-kotiyan_&]:font-semibold! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[13.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[13.5px]!" title="কাঁচি: ${kachiOnlyName}">${kachiOnlyName}</td>
           <td class="col-k-qty print:[#view-kotiyan.active_&]:w-[16%]! print:[#view-kotiyan.active_&]:text-[14.5px]! print:[#view-kotiyan.active_&]:font-extrabold! print:[#view-kotiyan.active_&]:text-[#0f172a]! print:[#view-kotiyan.active_&]:text-right! print:[body.is-printing-kotiyan_&]:w-[16%]! print:[body.is-printing-kotiyan_&]:text-[14.5px]! print:[body.is-printing-kotiyan_&]:font-extrabold! print:[body.is-printing-kotiyan_&]:text-[#0f172a]! print:[body.is-printing-kotiyan_&]:text-right! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[15.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[15.5px]!">${formatPrintNumberBengali(tx.quantity)}</td>
@@ -2550,7 +2549,6 @@ function renderKotiyanPrintTable(transactions: KotiyanTransaction[], startSerial
     <table class="kotiyan-table print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:w-full! print:[#view-kotiyan.active_&]:border-collapse! print:[#view-kotiyan.active_&]:[border-spacing:0]! print:[#view-kotiyan.active_&]:table-fixed! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:w-full! print:[body.is-printing-kotiyan_&]:border-collapse! print:[body.is-printing-kotiyan_&]:[border-spacing:0]! print:[body.is-printing-kotiyan_&]:table-fixed! print:[#view-kotiyan.active_&_th]:py-[3.5px]! print:[#view-kotiyan.active_&_th]:px-0.75! print:[#view-kotiyan.active_&_th]:text-[13px]! print:[#view-kotiyan.active_&_th]:font-bold! print:[#view-kotiyan.active_&_th]:text-[#14532d]! print:[#view-kotiyan.active_&_th]:leading-[1.2]! print:[#view-kotiyan.active_&_th]:whitespace-nowrap! print:[#view-kotiyan.active_&_th]:overflow-hidden! print:[body.is-printing-kotiyan_&_th]:py-[3.5px]! print:[body.is-printing-kotiyan_&_th]:px-0.75! print:[body.is-printing-kotiyan_&_th]:text-[13px]! print:[body.is-printing-kotiyan_&_th]:font-bold! print:[body.is-printing-kotiyan_&_th]:text-[#14532d]! print:[body.is-printing-kotiyan_&_th]:leading-[1.2]! print:[body.is-printing-kotiyan_&_th]:whitespace-nowrap! print:[body.is-printing-kotiyan_&_th]:overflow-hidden! print:[#view-kotiyan.active_&&_td]:p-0.75! print:[#view-kotiyan.active_&&_td]:text-[13.5px]! print:[#view-kotiyan.active_&&_td]:leading-[1.22]! print:[#view-kotiyan.active_&&_td]:whitespace-nowrap! print:[#view-kotiyan.active_&&_td]:overflow-hidden! print:[body.is-printing-kotiyan_&&_td]:p-0.75! print:[body.is-printing-kotiyan_&&_td]:text-[13.5px]! print:[body.is-printing-kotiyan_&&_td]:leading-[1.22]! print:[body.is-printing-kotiyan_&&_td]:whitespace-nowrap! print:[body.is-printing-kotiyan_&&_td]:overflow-hidden! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&_th]:py-0.75! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&_th]:px-[2.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&_th]:text-[14px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&_th]:leading-[1.18]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&_th]:py-0.75! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&_th]:px-[2.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&_th]:text-[14px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&_th]:leading-[1.18]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&&_td]:py-[2.2px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&&_td]:px-[2.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&&_td]:text-[14.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&&_td]:leading-[1.16]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&&_td]:py-[2.2px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&&_td]:px-[2.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&&_td]:text-[14.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&&_td]:leading-[1.16]!">
       <thead>
         <tr>
-          <th class="col-k-sn print:[#view-kotiyan.active_&]:w-[8.5%]! print:[#view-kotiyan.active_&]:text-[12.5px]! print:[#view-kotiyan.active_&]:font-bold! print:[#view-kotiyan.active_&]:text-center! print:[body.is-printing-kotiyan_&]:w-[8.5%]! print:[body.is-printing-kotiyan_&]:text-[12.5px]! print:[body.is-printing-kotiyan_&]:font-bold! print:[body.is-printing-kotiyan_&]:text-center! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[14px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[14px]!">ক্রমিক</th>
           <th class="col-k-writer print:[#view-kotiyan.active_&]:w-[17.5%]! print:[#view-kotiyan.active_&]:text-[12.5px]! print:[#view-kotiyan.active_&]:font-semibold! print:[body.is-printing-kotiyan_&]:w-[17.5%]! print:[body.is-printing-kotiyan_&]:text-[12.5px]! print:[body.is-printing-kotiyan_&]:font-semibold! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[14px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[14px]!">লেখক</th>
           <th class="col-k-kachi print:[#view-kotiyan.active_&]:w-[22%]! print:[#view-kotiyan.active_&]:text-[12.5px]! print:[#view-kotiyan.active_&]:font-semibold! print:[body.is-printing-kotiyan_&]:w-[22%]! print:[body.is-printing-kotiyan_&]:text-[12.5px]! print:[body.is-printing-kotiyan_&]:font-semibold! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[14px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[14px]!">কাঁচি</th>
           <th class="col-k-qty print:[#view-kotiyan.active_&]:w-[16%]! print:[#view-kotiyan.active_&]:text-[14.5px]! print:[#view-kotiyan.active_&]:font-extrabold! print:[#view-kotiyan.active_&]:text-[#0f172a]! print:[#view-kotiyan.active_&]:text-right! print:[body.is-printing-kotiyan_&]:w-[16%]! print:[body.is-printing-kotiyan_&]:text-[14.5px]! print:[body.is-printing-kotiyan_&]:font-extrabold! print:[body.is-printing-kotiyan_&]:text-[#0f172a]! print:[body.is-printing-kotiyan_&]:text-right! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[14px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[14px]!">বিরা</th>
@@ -2559,7 +2557,7 @@ function renderKotiyanPrintTable(transactions: KotiyanTransaction[], startSerial
         </tr>
       </thead>
       <tbody>
-        ${renderKotiyanPrintRowsHtml(transactions, startSerial)}
+        ${renderKotiyanPrintRowsHtml(transactions)}
       </tbody>
     </table>
   `;
@@ -4232,15 +4230,6 @@ export function handleKotiyanPrint(e?: Event, requestedSize?: KotiyanPaperSize):
   }
   isInitializingKotiyanPrint = true;
 
-  // Synchronous top-level window open on user click gesture
-  let printWin: Window | null = null;
-  try {
-    printWin = window.open('', '_blank');
-  } catch (wErr) {
-    console.warn('[KOTIYAN PRINT] window.open blocked or failed:', wErr);
-    printWin = null;
-  }
-
   // The print button shows its busy state from `isInitializingKotiyanPrint` (see getKotiyanViewModel).
   invalidateView('kotiyan');
 
@@ -4265,23 +4254,11 @@ export function handleKotiyanPrint(e?: Event, requestedSize?: KotiyanPaperSize):
       selectedDates,
     });
 
-    // 3. Write into top-level popup window if opened
-    let printedInPopup = false;
-    if (printWin && !printWin.closed) {
-      try {
-        printWin.document.open();
-        printWin.document.write(standaloneHtml);
-        printWin.document.close();
-        printWin.focus();
-        printedInPopup = true;
-      } catch (winWriteErr) {
-        console.warn('[KOTIYAN PRINT] Popup write failed, falling back to in-page:', winWriteErr);
-        printedInPopup = false;
-      }
-    }
+    // 3. Print the standalone document through react-to-print
+    const printedViaReactToPrint = printHtmlDocument(standaloneHtml);
 
     // 4. Fallback to in-page print if popup was blocked or failed
-    if (!printedInPopup) {
+    if (!printedViaReactToPrint) {
       document.body.classList.remove('is-printing-chalan', 'is-printing-pos-memo', 'is-printing-kotiyan-summary');
       document.body.classList.add('is-printing-kotiyan');
 
@@ -4320,7 +4297,6 @@ export function handleKotiyanPrint(e?: Event, requestedSize?: KotiyanPaperSize):
 
   } catch (err) {
     console.error('[KOTIYAN PRINT] error compiling kotiyan data:', err);
-    if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
     isInitializingKotiyanPrint = false;
     invalidateView('kotiyan');
   }
@@ -5255,18 +5231,7 @@ export function handlePaikarTotalSummaryPrint(
 
   const normalizedSize: PaikarSummaryPaperSize = requestedPaperSize === 'A3' ? 'A3' : 'A4';
 
-  let printWin: Window | null = null;
-  try {
-    printWin = window.open('', '_blank');
-  } catch (wErr) {
-    console.warn('[KOTIYAN SUMMARY PRINT] window.open blocked or failed:', wErr);
-    printWin = null;
-  }
-
   if (isInitializingSummaryPrint) {
-    if (printWin && !printWin.closed) {
-      try { printWin.close(); } catch {}
-    }
     return;
   }
   isInitializingSummaryPrint = true;
@@ -5299,21 +5264,9 @@ export function handlePaikarTotalSummaryPrint(
     renderPaikarSummaryPrintContainer(summaryData, normalizedSize);
     const standaloneHtml = buildStandalonePaikarSummaryHtml(summaryData, normalizedSize);
 
-    let printedInPopup = false;
-    if (printWin && !printWin.closed) {
-      try {
-        printWin.document.open();
-        printWin.document.write(standaloneHtml);
-        printWin.document.close();
-        printWin.focus();
-        printedInPopup = true;
-      } catch (winWriteErr) {
-        console.warn('[KOTIYAN SUMMARY PRINT] Popup write failed, falling back to in-page:', winWriteErr);
-        printedInPopup = false;
-      }
-    }
+    const printedViaReactToPrint = printHtmlDocument(standaloneHtml);
 
-    if (!printedInPopup) {
+    if (!printedViaReactToPrint) {
       const kotiyanView = document.getElementById('view-kotiyan');
       document.body.classList.remove('is-printing-chalan', 'is-printing-pos-memo', 'is-printing-kotiyan');
       document.body.classList.add('is-printing-kotiyan-summary');
@@ -5351,7 +5304,6 @@ export function handlePaikarTotalSummaryPrint(
     }, 600);
   } catch (err) {
     console.error('[KOTIYAN SUMMARY PRINT] error:', err);
-    if (printWin && !printWin.closed) try { printWin.close(); } catch {}
     tokaBtns.forEach((b) => {
       b.disabled = false;
     });

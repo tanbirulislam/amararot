@@ -579,7 +579,15 @@ export function getDashboardViewModel(): DashboardViewModel {
   const staffFilterButtons: DashboardStaffFilterButton[] = [
     { value: 'all', label: 'সব কাঁচি', count: kachis.length, isSelected: adminKachiStaffFilter === 'all' },
   ];
-  staffList.forEach((name) => {
+  // Staff names from the local list plus every name kachis were actually saved under
+  // (staff login accounts save kachis under their display name, which may not be in the local list).
+  const filterNames: string[] = [...staffList];
+  kachiCountByStaffTrimmed.forEach((_count, name) => {
+    if (!name || filterNames.includes(name)) return;
+    if (authService.isAuthenticated() && !authService.canObserveStaff(name)) return;
+    filterNames.push(name);
+  });
+  filterNames.forEach((name) => {
     const count = kachiCountByStaffTrimmed.get(name) || 0;
     if (count === 0 && adminKachiStaffFilter !== name) return;
     staffFilterButtons.push({ value: name, label: name, count, isSelected: adminKachiStaffFilter === name });

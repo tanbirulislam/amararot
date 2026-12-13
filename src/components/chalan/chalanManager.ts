@@ -46,6 +46,7 @@ import type {
   ChalanPermissionConfig,
   ChalanRecord
 } from '../../types/index';
+import { printHtmlDocument } from '@/src/lib/print/printDocument';
 
 export const CHALAN_EXPENSE_FIELDS: Array<{ key: keyof ChalanDeductions; label: string }> = [
   { key: 'pani', label: 'পানি' },
@@ -3894,19 +3895,7 @@ export function handleChalanPrint(e?: Event): void {
     return;
   }
 
-  // Attempt synchronous window.open immediately on user click gesture
-  let printWin: Window | null = null;
-  try {
-    printWin = window.open('', '_blank');
-  } catch (wErr) {
-    console.warn('[CHALAN PRINT] window.open blocked or not supported:', wErr);
-    printWin = null;
-  }
-
   if (isInitializingPrint) {
-    if (printWin && !printWin.closed) {
-      try { printWin.close(); } catch (cErr) {}
-    }
     return;
   }
   isInitializingPrint = true;
@@ -3921,7 +3910,6 @@ export function handleChalanPrint(e?: Event): void {
       storageService.getSelectedChalanKachiId() || (kachis.length > 0 ? kachis[0].id : undefined);
     if (!selectedKachiId) {
       showChalanPrintErrorMessage('কোনো অনুমোদিত কাঁচি পাওয়া যায়নি');
-      if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
       setChalanPrintBusy(false);
       isInitializingPrint = false;
       return;
@@ -3929,7 +3917,6 @@ export function handleChalanPrint(e?: Event): void {
     const kachi = storageService.findKachiById(selectedKachiId);
     if (!kachi || !storageService.canAccessKachiForCurrentUser(kachi)) {
       showChalanPrintErrorMessage('অননুমোদিত: অন্য স্টাফের চালান প্রিন্ট করা যাবে না');
-      if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
       setChalanPrintBusy(false);
       isInitializingPrint = false;
       return;
@@ -4018,23 +4005,11 @@ export function handleChalanPrint(e?: Event): void {
 
     const standaloneHtml = buildStandaloneChalanHtml(standaloneData);
 
-    // 3. If popup window opened, write standalone HTML
-    let printedInPopup = false;
-    if (printWin && !printWin.closed) {
-      try {
-        printWin.document.open();
-        printWin.document.write(standaloneHtml);
-        printWin.document.close();
-        printWin.focus();
-        printedInPopup = true;
-      } catch (winWriteErr) {
-        console.warn('[CHALAN PRINT] Popup write failed, falling back to in-page:', winWriteErr);
-        printedInPopup = false;
-      }
-    }
+    // 3. Print the standalone document through react-to-print
+    const printedViaReactToPrint = printHtmlDocument(standaloneHtml);
 
     // 4. Fallback: If popup was blocked or write failed, print in-page
-    if (!printedInPopup) {
+    if (!printedViaReactToPrint) {
       document.body.classList.remove('is-printing-kotiyan', 'is-printing-pos-memo');
       document.body.classList.add('is-printing-chalan');
 
@@ -4064,7 +4039,6 @@ export function handleChalanPrint(e?: Event): void {
 
   } catch (err) {
     console.error('[CHALAN PRINT] FAILED', err);
-    if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
     showChalanPrintErrorMessage('চালান প্রিন্টে সমস্যা হয়েছে: ' + (err instanceof Error ? err.message : String(err)));
     setChalanPrintBusy(false);
     isInitializingPrint = false;

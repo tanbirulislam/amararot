@@ -4,33 +4,13 @@ import { ChartColumn, ClipboardList, FileText } from 'lucide-react';
 import { callGlobal } from '../../../lib/globalActions';
 import { Button } from '../../ui/button';
 import { KotiyanEodActions } from '../../common/KotiyanEodActions';
-
-const TOKA_SUMMARY_ITEMS = [
-  { itemId: 'summary-item-kachis', label: 'মোট কাঁচি', valueId: 'total-kachi-count', defaultVal: '০' },
-  { itemId: 'summary-item-rows', label: 'মোট টোকা এন্ট্রি', valueId: 'total-row-count', defaultVal: '০' },
-  { itemId: 'summary-item-qty', label: 'মোট বিরা', valueId: 'total-qty-count', defaultVal: '০' },
-  { itemId: 'summary-item-grand-total', label: 'সর্বমোট টাকা', valueId: 'grand-total-amount', defaultVal: '৳ ০.০০', isGrandTotal: true },
-];
+import { TokaDateDashboard } from './TokaDateDashboard';
 
 /** Grand summary (values filled by navigation.updateTotals), end-of-day actions and daily notes. */
 export function TokaDaySections() {
   return (
     <>
-    <section className="summary-card py-4 px-5 bg-[#f0fdf4] [border:1.5px_solid_#bbf7d0] [&&]:rounded-lg mb-6 [box-shadow:0_1px_3px_rgba(20,83,45,0.04)] print:hidden! not-print:[#view-toka_&]:py-4.5 not-print:[#view-toka_&]:px-5.5" id="grand-summary-card">
-      <div className="summary-grid gap-4 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))]">
-        {TOKA_SUMMARY_ITEMS.map((item) => (
-          <div key={item.itemId} className="summary-item [.kachi-total-summary-line_&]:gap-1.25 [.kachi-total-summary-line_&]:inline-flex [.kachi-total-summary-line_&]:items-center gap-1 flex flex-col" id={item.itemId}>
-            <span className="summary-label text-[13px] text-[#166534] font-semibold not-print:[#view-toka_#grand-summary-card_&]:text-[15.5px] not-print:[#view-toka_#grand-summary-card_&]:font-bold">{item.label}</span>
-            <span
-              className={`summary-value ${item.isGrandTotal ? 'grand-total text-xl sm:text-[26px]' : 'text-lg sm:text-[22px]'} text-[20px] font-bold text-[#0f172a] [&.grand-total]:text-[#14532d] [&.grand-total]:text-[24px] [&.grand-total]:font-extrabold not-print:[#view-toka_#grand-summary-card_&]:text-[24px] not-print:[#view-toka_#grand-summary-card_&]:font-extrabold not-print:[#view-toka_#grand-summary-card_&.grand-total]:text-[29px] not-print:[#view-toka_#grand-summary-card_&.grand-total]:font-black not-print:max-md:[#view-toka_#grand-summary-card_&]:text-[22px] not-print:max-md:[#view-toka_#grand-summary-card_&.grand-total]:text-[26px]`}
-              id={item.valueId}
-            >
-              {item.defaultVal}
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
+    <TokaDateDashboard />
 
     <section className="end-of-day-section py-5 px-5.5 bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-lg mb-7 [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] print:hidden!" id="end-of-day-actions">
       <div className="eod-header mb-4">

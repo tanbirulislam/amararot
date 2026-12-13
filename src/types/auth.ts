@@ -63,6 +63,8 @@ export interface ArotAccount {
   address: string;
   founder?: string;
   marka?: string;
+  proxyName?: string;
+  altPhone?: string;
   status: 'active' | 'inactive';
   createdAt: string;
   updatedAt: string;

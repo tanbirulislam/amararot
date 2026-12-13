@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
 import { Toaster } from 'sonner';
+import PrintHost from '@/src/components/common/PrintHost';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ export default function RootLayout({
 }`}
         </Script>
         {children}
+        <PrintHost />
         <Toaster position="top-right" richColors closeButton duration={3500} />
       </body>
     </html>

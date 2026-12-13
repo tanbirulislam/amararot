@@ -426,14 +426,28 @@ class AuthService {
         }
         await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
       }
-      if (!res) return false;
+      if (!res || (!res.ok && res.status !== 401 && res.status !== 403)) {
+        // Offline, server restarting (deploy) or database hiccup: this is not a logout. Keep the saved
+        // session; the next API call re-checks it and only a real 401 ends it.
+        this.session = stored;
+        const workspace = stored.user.role === 'platform_super_admin' ? stored.inspectedArot : stored.arot;
+        if (workspace && this.workspaceSwitchHandler) {
+          try {
+            await this.workspaceSwitchHandler(workspace.arotId, workspace, stored.user.role === 'platform_super_admin' ? stored.inspectionReadOnly : false);
+          } catch (err) {
+            console.warn('[Auth] workspace restore (offline) failed:', err);
+          }
+        }
+        this.notifyListeners();
+        return true;
+      }
       const data = res.ok ? await res.json() : null;
       if (!data?.ok || !data.user) {
         if (res.status === 401 || res.status === 403) writeStoredSession(null);
         return false;
       }
       const restored: AuthSession = {
-        token: stored.token,
+        token: typeof data.token === 'string' && data.token ? data.token : stored.token,
         user: data.user,
         arot: data.arot || null,
         inspectedArot: data.inspectedArot || null,
@@ -581,6 +595,33 @@ class AuthService {
       if (updated) {
         this.notifyListeners();
       }
+    }
+    return data;
+  }
+
+  /** Arot admin edits their own arot profile (name, owner, phones, address, marka...). */
+  public async updateArotProfile(
+    arotId: string,
+    updates: {
+      bismillahText?: string;
+      name?: string;
+      ownerName?: string;
+      proxyName?: string;
+      phone?: string;
+      altPhone?: string;
+      address?: string;
+      founder?: string;
+      marka?: string;
+    }
+  ): Promise<{ ok: boolean; error?: string; arot?: ArotAccount }> {
+    const res = await this.fetchWithAuth(`/api/arots/${encodeURIComponent(arotId)}/profile`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    const data = await res.json();
+    if (res.ok && data.ok && data.arot && this.session && this.session.arot?.arotId === arotId) {
+      this.session.arot = data.arot;
+      this.notifyListeners();
     }
     return data;
   }

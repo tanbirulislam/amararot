@@ -755,6 +755,10 @@ export function updateTotals(
   if (qtyCountElem && qtyCountElem.textContent !== qtyStr) qtyCountElem.textContent = qtyStr;
   if (grandTotalElem && grandTotalElem.textContent !== takaStr) grandTotalElem.textContent = takaStr;
 
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('toka-totals-updated'));
+  }
+
   if (storageService.getCurrentView() === 'dashboard') {
     renderDashboardFn();
   }

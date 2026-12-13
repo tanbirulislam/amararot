@@ -54,8 +54,20 @@ export async function authenticateRequest(
     };
   }
   let result = authStore.authenticateToken(token);
-  if (!result.ok && (await authStore.loadSessionFromMongo(token))) {
-    result = authStore.authenticateToken(token);
+  if (!result.ok) {
+    const lookup = await authStore.loadSessionFromMongo(token);
+    if (lookup === 'found') {
+      result = authStore.authenticateToken(token);
+    } else if (lookup === 'error') {
+      // Database briefly unreachable: 503 (retry later), never 401, which would log the user out.
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { ok: false, error: 'সার্ভার সাময়িকভাবে ব্যস্ত। একটু পরে আবার চেষ্টা করুন।' },
+          { status: 503 }
+        ),
+      };
+    }
   }
   if (!result.ok || !result.session || !result.user) {
     return {

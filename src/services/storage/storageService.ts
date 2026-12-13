@@ -5597,9 +5597,13 @@ export class StorageService {
       address: 'মুনিরী মার্কেট, শাহ আমানত সেতু সংযোগ, এক কিলোমিটার, রাহাত্তারপুল, চট্টগ্রাম।',
       founder: 'আলহাজ্ব নুরুল ইসলাম সওদাগর',
       marka: 'H+N মার্কায় পান বিক্রয় করা হয়',
+      proxyName: "",
+      altPhone: "",
     };
 
     const profile: BusinessProfile = {
+      proxyName: activeArot?.proxyName || this.activeArotProfileOverride?.proxyName || PRIMARY_DEFAULT.proxyName,
+      altPhone: activeArot?.altPhone || this.activeArotProfileOverride?.altPhone || PRIMARY_DEFAULT.altPhone,
       bismillahText: activeArot?.bismillahText || this.activeArotProfileOverride?.bismillahText || PRIMARY_DEFAULT.bismillahText,
       aratName: activeArot?.name || this.activeArotProfileOverride?.aratName || PRIMARY_DEFAULT.aratName,
       ownerName: activeArot?.ownerName || this.activeArotProfileOverride?.ownerName || PRIMARY_DEFAULT.ownerName,

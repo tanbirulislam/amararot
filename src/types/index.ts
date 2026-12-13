@@ -360,4 +360,6 @@ export interface BusinessProfile {
   address?: string;
   founder?: string;
   marka?: string;
+  proxyName?: string;
+  altPhone?: string;
 }

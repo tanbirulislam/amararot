@@ -46,3 +46,6 @@ next-env.d.ts
 /test-results
 /blob-report
 /.next-e2e/
+
+# local runtime cache of the DB (users, sessions, arot data) - never commit
+.data/

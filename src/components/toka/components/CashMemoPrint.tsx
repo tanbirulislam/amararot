@@ -282,8 +282,10 @@ function cashMemoDocumentCss(paperSize: PaperSize): string {
         box-shadow: none !important;
         border: 1px dashed #000000 !important;
         margin: 0 auto !important;
-        width: ${slipWidth} !important;
-        max-width: ${slipWidth} !important;
+        /* Fill the roll's printable width (paper minus the @page margin); a fixed 80mm/54mm slip plus
+           that margin is wider than the roll, so the thermal printer cut off its right edge. */
+        width: 100% !important;
+        max-width: 100% !important;
         page-break-inside: auto !important;
         overflow: visible !important;
         padding: ${slipPadding} !important;

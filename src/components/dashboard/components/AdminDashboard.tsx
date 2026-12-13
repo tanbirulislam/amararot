@@ -13,6 +13,7 @@ import { SystemHealthPanel } from './SystemHealthPanel';
 import { KotiyanAggregationCard } from './KotiyanAggregationCard';
 import { StaffMatrixSection } from './StaffMatrixSection';
 import { KachiBreakdownSection } from './KachiBreakdownSection';
+import { ArotProfileCard } from './ArotProfileCard';
 
 export function AdminDashboard() {
   const vm = useAdminDashboardData();
@@ -34,6 +35,7 @@ export function AdminDashboard() {
         <Button onClick={() => switchView('toka')}>দৈনিক টোকায় যান</Button>
       </DashboardHeader>
 
+      <ArotProfileCard />
       <SystemHealthPanel />
       <DateFilterBar />
 

@@ -22,6 +22,7 @@ import {
 import { formatCustomerCode } from '../../utils/calculations';
 import type { Customer, KachiRow } from '../../types/index';
 import { buildCashMemoStandaloneDocument } from './components/CashMemoPrint';
+import { printHtmlDocument } from '@/src/lib/print/printDocument';
 
 export interface CustomerCashMemoTransaction {
   kachiId: string;
@@ -698,37 +699,22 @@ export function confirmPrintCustomerCashMemo(
   optSize?: '58mm' | '80mm',
   overrideMemoData?: CustomerCashMemoData
 ): void {
-  // Synchronous top-level window open on user click gesture
-  let printWin: Window | null = null;
-  try {
-    printWin = window.open('', '_blank');
-  } catch (wErr) {
-    console.warn('[CASH MEMO PRINT] window.open blocked or failed:', wErr);
-    printWin = null;
-  }
-
   if (isPrintingMemo) {
-    if (printWin && !printWin.closed) {
-      try { printWin.close(); } catch {}
-    }
     return;
   }
   if (!overrideMemoData && !currentSelectedCustomerId) {
-    if (printWin && !printWin.closed) try { printWin.close(); } catch {}
     toast.warning('প্রথমে একজন পার্টি নির্বাচন করুন');
     return;
   }
   const customers = storageService.getCustomers();
   const customer = overrideMemoData?.customer || customers.find((c) => c.customerId === currentSelectedCustomerId);
   if (!customer) {
-    if (printWin && !printWin.closed) try { printWin.close(); } catch {}
     toast.warning('পার্টির তথ্য পাওয়া যায়নি');
     return;
   }
   const activeDateState = getMemoDateFilterState();
   const memoData = overrideMemoData || collectCustomerTokaTransactions(customer, activeDateState.storageFilter);
   if (memoData.transactions.length === 0) {
-    if (printWin && !printWin.closed) try { printWin.close(); } catch {}
     toast.warning('এই পার্টির কোনো টোকা এন্ট্রি নেই');
     return;
   }
@@ -750,23 +736,11 @@ export function confirmPrintCustomerCashMemo(
     // 2. Build complete standalone HTML
     const standaloneHtml = buildCustomerCashMemoHtml(memoData, paperSize);
 
-    // 3. Write into top-level popup window if opened
-    let printedInPopup = false;
-    if (printWin && !printWin.closed) {
-      try {
-        printWin.document.open();
-        printWin.document.write(standaloneHtml);
-        printWin.document.close();
-        printWin.focus();
-        printedInPopup = true;
-      } catch (winWriteErr) {
-        console.warn('[CASH MEMO PRINT] Popup write failed, falling back to in-page:', winWriteErr);
-        printedInPopup = false;
-      }
-    }
+    // 3. Print the standalone document through react-to-print
+    const printedViaReactToPrint = printHtmlDocument(standaloneHtml);
 
     // 4. Fallback: If popup was blocked or failed, print in-page
-    if (!printedInPopup) {
+    if (!printedViaReactToPrint) {
       document.body.classList.remove('is-printing-chalan', 'is-printing-kotiyan', 'paper-58mm', 'paper-80mm');
       document.body.classList.add('is-printing-pos-memo', `paper-${paperSize}`);
 
@@ -792,7 +766,6 @@ export function confirmPrintCustomerCashMemo(
     setTimeout(finishPrinting, 600);
   } catch (err) {
     console.error('[CASH MEMO PRINT] error in print processing:', err);
-    if (printWin && !printWin.closed) try { printWin.close(); } catch {}
     finishPrinting();
   }
 }
