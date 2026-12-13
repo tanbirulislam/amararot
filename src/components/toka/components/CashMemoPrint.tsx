@@ -244,8 +244,10 @@ function cashMemoDocumentCss(paperSize: PaperSize): string {
   const slipPadding = is58mm ? '6px 5px' : '10px 12px';
   const baseFontSize = is58mm ? '11px' : '12px';
   const brandTitleSize = is58mm ? '15px' : '17.5px';
+  // "80mm auto" is not a valid @page size, so browsers dropped it and printed on A4 / Letter. The real
+  // length is set by CASH_MEMO_DOCUMENT_SCRIPT once the slip is laid out; this is only the fallback.
   return `    @page {
-      size: ${is58mm ? '58mm auto' : '80mm auto'};
+      size: ${is58mm ? '58mm' : '80mm'} 297mm;
       margin: ${is58mm ? '2mm 1mm' : '3mm 3mm'};
     }
     * {
@@ -283,9 +285,12 @@ function cashMemoDocumentCss(paperSize: PaperSize): string {
         border: 1px dashed #000000 !important;
         margin: 0 auto !important;
         /* Fill the roll's printable width (paper minus the @page margin); a fixed 80mm/54mm slip plus
-           that margin is wider than the roll, so the thermal printer cut off its right edge. */
+           that margin is wider than the roll, so the thermal printer cut off its right edge.
+           Capped at the roll width minus that margin: Android Chrome ignores @page size and prints on the
+           paper chosen in its dialog (A4 / Letter for "Save as PDF"), where 100% stretched the slip across
+           the whole page instead of keeping it receipt-sized. */
         width: 100% !important;
-        max-width: 100% !important;
+        max-width: ${is58mm ? '56mm' : '74mm'} !important;
         page-break-inside: auto !important;
         overflow: visible !important;
         padding: ${slipPadding} !important;
@@ -518,10 +523,32 @@ function cashMemoDocumentCss(paperSize: PaperSize): string {
 
 /** Popup-only behaviour: toolbar buttons + auto print once fonts/layout are ready. */
 const CASH_MEMO_DOCUMENT_SCRIPT = `
+// Page = roll width x the slip's own printed length, so the PDF / printer gets one receipt-sized page.
+function fitMemoPage() {
+  var slip = document.querySelector('.cash-memo-slip');
+  if (!slip) return;
+  var is58 = document.body.getAttribute('data-paper') === '58mm';
+  var paperW = is58 ? 58 : 80, marginX = is58 ? 1 : 3, marginY = is58 ? 2 : 3;
+  var pxPerMm = 96 / 25.4;
+  var oldWidth = slip.style.width, oldMax = slip.style.maxWidth;
+  slip.style.width = (paperW - 2 * marginX) + 'mm';
+  slip.style.maxWidth = slip.style.width;
+  var heightMm = Math.ceil(slip.getBoundingClientRect().height / pxPerMm) + 2 * marginY + 4;
+  slip.style.width = oldWidth;
+  slip.style.maxWidth = oldMax;
+  var style = document.getElementById('memo-page-size');
+  if (!style) {
+    style = document.createElement('style');
+    style.id = 'memo-page-size';
+    document.head.appendChild(style);
+  }
+  style.textContent = '@page { size: ' + paperW + 'mm ' + heightMm + 'mm; margin: ' + marginY + 'mm ' + marginX + 'mm; }';
+}
+window.addEventListener('beforeprint', fitMemoPage);
 document.getElementById('memo-tool-print').addEventListener('click', function () { window.print(); });
 document.getElementById('memo-tool-close').addEventListener('click', function () { window.close(); });
 window.addEventListener('load', function () {
-  setTimeout(function () { window.focus(); window.print(); }, 350);
+  setTimeout(function () { fitMemoPage(); window.focus(); window.print(); }, 350);
 });`;
 
 /** Complete HTML document written into the print popup window. */
@@ -536,7 +563,7 @@ export function buildCashMemoStandaloneDocument(data: CustomerCashMemoData, pape
         <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
         <style dangerouslySetInnerHTML={{ __html: cashMemoDocumentCss(paperSize) }} />
       </head>
-      <body>
+      <body data-paper={paperSize}>
         <CashMemoSlipBody data={data} paperSize={paperSize} shopTitle={shopTitle} />
         <script dangerouslySetInnerHTML={{ __html: CASH_MEMO_DOCUMENT_SCRIPT }} />
       </body>
