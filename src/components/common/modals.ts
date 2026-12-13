@@ -39,7 +39,13 @@ export function initGlobalListeners(): void {
         const selEnd = target.selectionEnd;
         const bengaliVal = englishToBengaliDigits(val);
         if (val !== bengaliVal) {
-          target.value = bengaliVal;
+          // Set through the native setter, not `target.value =`: React tracks the value and would
+          // otherwise see no change, skip onChange, and its form state would stay empty
+          // (amount typed with English digits -> "সঠিক টাকার অঙ্ক লিখুন" and no entry saved).
+          const proto = target instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          const nativeSetter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+          if (nativeSetter) nativeSetter.call(target, bengaliVal);
+          else target.value = bengaliVal;
           if (selStart !== null && selEnd !== null) {
             try {
               target.setSelectionRange(selStart, selEnd);

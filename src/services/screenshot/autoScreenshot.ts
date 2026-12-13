@@ -15,6 +15,17 @@ import { authService } from '@/src/services/auth/authService';
 
 export const AUTO_SCREENSHOT_VIEW = 'auto-screenshot';
 export const AUTO_SCREENSHOT_INTERVAL_MS = 10 * 60 * 1000;
+/** Market hours, Bangladesh time: the timer saves only from 8:00 AM until 6:00 PM. */
+export const MARKET_START_HOUR = 8;
+export const MARKET_END_HOUR = 18;
+
+/** True between 8:00 AM and 6:00 PM in Bangladesh, whatever the device's own time zone. */
+export function isMarketTime(now = new Date()): boolean {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Dhaka' }).format(now),
+  );
+  return hour >= MARKET_START_HOUR && hour < MARKET_END_HOUR;
+}
 
 const DB_NAME = 'amararot-device';
 const STORE = 'settings';
@@ -226,11 +237,11 @@ function downloadBlob(blob: Blob, fileName: string) {
 
 /**
  * Saves one image of the Toka screen. `manual` (a button press) skips the
- * enabled / visible checks that only apply to the timer.
+ * enabled / visible / market-hours checks that only apply to the timer.
  */
 export async function captureNow(manual = false): Promise<boolean> {
   if (state.capturing) return false;
-  if (!manual && (state.disabled || document.hidden)) return false;
+  if (!manual && (state.disabled || document.hidden || !isMarketTime())) return false;
   if (!isTokaScreenOpen()) return false;
   const userName = recordableUserName();
   if (!userName) return false;

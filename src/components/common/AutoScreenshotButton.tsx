@@ -21,7 +21,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 
 /**
- * Starts the 10-minute Toka safety screenshot on this device and shows its
+ * Starts the 10-minute Toka safety screenshot (8 AM–6 PM Bangladesh time) on this device and shows its
  * status. Every arot user sees it; only the arot admin can turn it off.
  */
 export function AutoScreenshotButton() {
@@ -62,7 +62,7 @@ export function AutoScreenshotButton() {
         size="icon"
         variant="outline"
         className="relative shrink-0 rounded-full"
-        title="টোকা স্ক্রিনশট (প্রতি ১০ মিনিট)"
+        title="টোকা স্ক্রিনশট (সকাল ৮টা – সন্ধ্যা ৬টা, প্রতি ১০ মিনিট)"
         aria-label="টোকা স্ক্রিনশট"
         onClick={() => setOpen(true)}
       >
@@ -75,7 +75,7 @@ export function AutoScreenshotButton() {
           <DialogHeader>
             <DialogTitle>দৈনিক টোকা — স্ক্রিনশট</DialogTitle>
             <p className="text-sm text-slate-600">
-              নিরাপত্তার জন্য দৈনিক টোকা স্ক্রিন খোলা থাকলে প্রতি ১০ মিনিট পরপর তার একটি ছবি এই ডিভাইসেই সেভ হয়। কোনো সমস্যা
+              নিরাপত্তার জন্য বাজারের সময় (সকাল ৮টা থেকে সন্ধ্যা ৬টা) দৈনিক টোকা স্ক্রিন খোলা থাকলে প্রতি ১০ মিনিট পরপর তার একটি ছবি এই ডিভাইসেই সেভ হয়। কোনো সমস্যা
               হলে এই ছবি দেখে হিসাব মিলিয়ে নেওয়া যাবে।
             </p>
           </DialogHeader>

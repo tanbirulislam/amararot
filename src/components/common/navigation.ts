@@ -617,6 +617,28 @@ export function syncStaffSelectorUI(): void {
 
 storageService.syncStaffAssignmentUI = syncStaffSelectorUI;
 
+/**
+ * Loads this arot's real users into the লেখক / staff pickers. Staff and
+ * moderators are locked to their own name, so only an admin needs the list.
+ */
+export async function refreshTeamStaffNames(): Promise<void> {
+  if (!authService.isAuthenticated()) return;
+  const role = authService.getCurrentUser()?.role;
+  if (role !== 'arot_admin' && role !== 'platform_super_admin') return;
+  const arotId = authService.getActiveArotId();
+  try {
+    const res = await authService.fetchArotUsers(arotId);
+    if (!res.ok || authService.getActiveArotId() !== arotId) return;
+    storageService.setTeamStaffNames(
+      (res.users || []).filter((u) => u.status === 'active').map((u) => u.displayName),
+    );
+    syncStaffSelectorUI();
+    invalidateView('dashboard');
+  } catch (e) {
+    console.warn('[Staff] team list load failed:', e);
+  }
+}
+
 export function updateNetworkStatusBadge(isOnline: boolean, pendingCount: number): void {
   const dot = document.getElementById('nav-network-dot');
   const text = document.getElementById('nav-network-text');

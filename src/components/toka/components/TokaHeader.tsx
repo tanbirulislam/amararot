@@ -14,29 +14,8 @@ const ROLE_OPTIONS = [
   { value: 'employee', label: 'স্টাফ / কর্মচারী' },
 ];
 
-const STAFF_OPTIONS = [
-  { value: 'মননা', label: 'মননা' },
-  { value: 'হাসান', label: 'হাসান' },
-  { value: 'সুমন', label: 'সুমন' },
-  { value: 'আরিফ', label: 'আরিফ' },
-  { value: 'কবির', label: 'কবির' },
-  { value: 'ফারুক', label: 'ফারুক' },
-  { value: 'আলমগীর', label: 'আলমগীর' },
-  { value: 'সোহেল', label: 'সোহেল' },
-  { value: 'রাজু', label: 'রাজু' },
-  { value: 'খোকন', label: 'খোকন' },
-  { value: 'বাবুল', label: 'বাবুল' },
-  { value: 'সাইফুল', label: 'সাইফুল' },
-  { value: 'জসিম', label: 'জসিম' },
-  { value: 'শাহীন', label: 'শাহীন' },
-  { value: 'কামাল', label: 'কামাল' },
-  { value: 'রশিদ', label: 'রশিদ' },
-  { value: 'তারেক', label: 'তারেক' },
-  { value: 'মিলন', label: 'মিলন' },
-  { value: 'ইকবাল', label: 'ইকবাল' },
-  { value: 'বশির', label: 'বশির' },
-  { value: 'অন্যান্য', label: 'অন্যান্য...' },
-];
+/** Filled on the client by syncStaffSelectorUI with this arot's real users. */
+const STAFF_OPTIONS: { value: string; label: string }[] = [];
 
 /** Toka page header: title, role/staff selectors (handled by other modules), date, memo + new-kachi buttons. */
 export function TokaHeader() {

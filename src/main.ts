@@ -19,6 +19,7 @@ import {
   handleStaffNameChange,
   handleCustomStaffNameChange,
   syncStaffSelectorUI,
+  refreshTeamStaffNames,
   updateCustomerCountBadge,
   registerViewRenderers,
   scrollNavTabs,
@@ -877,6 +878,7 @@ export async function startTokaHisabApp(): Promise<void> {
     }
     updateCustomerCountBadge();
     syncStaffSelectorUI();
+    void refreshTeamStaffNames();
     // Upload local data / download other devices' data for this arot (does not block the UI)
     cloudStateSync.start(arotId).catch((e) => console.warn('[CloudSync] start error:', e));
   });

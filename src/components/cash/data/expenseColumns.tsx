@@ -18,7 +18,7 @@ export const EXPENSE_COLUMNS: DataTableColumn<CashKhataExpense>[] = [
       <>
         {e.description || e.category}
         {e.note && <div className="text-[11px] italic text-slate-500">নোট: {e.note}</div>}
-        <div className="text-[10.5px] text-slate-400">দ্বারা: {e.recordedBy || 'মননা'}</div>
+        <div className="text-[10.5px] text-slate-400">দ্বারা: {e.recordedBy || '-'}</div>
       </>
     ),
   },

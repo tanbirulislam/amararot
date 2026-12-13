@@ -374,7 +374,9 @@ export class StorageService {
   private chalanWorkingRowsMap: Record<string, ChalanRow[]> = {};
   private chalanNumbersMap: Record<string, string> = {};
   private nextChalanSeq = 1001;
-  private staffUserName: string = 'মননা';
+  private staffUserName: string = '';
+  /** Display names of this arot's real users (from the server), for the লেখক / staff pickers. */
+  private teamStaffNames: string[] = [];
   private dueLedgersMap: Record<string, CustomerDueLedger> = {};
   private kotiyanBakiPostings: KotiyanBakiPostingRecord[] = [];
   private kotiyanTransferInFlightKeys = new Set<string>();
@@ -1439,7 +1441,7 @@ export class StorageService {
               c.status = 'active';
             }
           });
-          this.customers = parsed;
+          this.customers = this.withoutSamples(parsed);
         }
       } else if (isLegacyPrimary) {
         this.tryMirrorToLocalStorage(this.scopedKey(CUSTOMERS_STORAGE_KEY), JSON.stringify(this.customers));
@@ -1474,7 +1476,7 @@ export class StorageService {
       if (savedKachis) {
         const parsed = JSON.parse(savedKachis);
         if (Array.isArray(parsed) && (isLegacyPrimary ? parsed.length > 0 : true)) {
-          this.kachis = parsed;
+          this.kachis = this.withoutSamples(parsed);
           this.ensureConsistency(true);
         }
       } else if (isLegacyPrimary) {
@@ -1576,7 +1578,9 @@ export class StorageService {
         try {
           const parsed = JSON.parse(savedDueLedgers);
           if (parsed && typeof parsed === 'object') {
-            this.dueLedgersMap = parsed;
+            this.dueLedgersMap = Object.fromEntries(
+              Object.entries(parsed as Record<string, CustomerDueLedger>).filter(([, v]) => this.withoutSamples([v]).length > 0),
+            );
           }
         } catch (e) {
           console.error('Error loading due ledgers from localStorage:', e);
@@ -1605,7 +1609,7 @@ export class StorageService {
         try {
           const parsed = JSON.parse(savedCashReceipts);
           if (Array.isArray(parsed)) {
-            this.cashReceipts = parsed;
+            this.cashReceipts = this.withoutSamples(parsed);
           }
         } catch (e) {
           console.error('Error loading cash receipts from localStorage:', e);
@@ -1620,7 +1624,7 @@ export class StorageService {
         try {
           const parsed = JSON.parse(savedCashExpenses);
           if (Array.isArray(parsed)) {
-            this.cashExpenses = parsed;
+            this.cashExpenses = this.withoutSamples(parsed);
           }
         } catch (e) {
           console.error('Error loading cash expenses from localStorage:', e);
@@ -3889,6 +3893,15 @@ export class StorageService {
   // ------------------------------------------------------------------
   private sampleSignatures: Set<string> | null = null;
 
+  /**
+   * Drops the old prototype's untouched demo records (আব্দুল জলিল, কাঁচি-১ …) that a browser
+   * which ran the demo may still hold for the primary arot, so they are never shown.
+   */
+  private withoutSamples<T>(items: T[]): T[] {
+    const isPrimary = !this.activeArotId || this.activeArotId === 'arot_1';
+    return isPrimary ? items.filter((v) => !this.isUntouchedSampleRecord(v)) : items;
+  }
+
   /** Built-in demo records of the primary arot are never uploaded unless the user changed them. */
   private isUntouchedSampleRecord(value: unknown): boolean {
     if (!this.sampleSignatures) {
@@ -5366,7 +5379,24 @@ export class StorageService {
 
   public syncStaffAssignmentUI?: () => void;
 
+  public setTeamStaffNames(names: string[]): void {
+    this.teamStaffNames = Array.from(new Set(names.map((n) => (n || '').trim()).filter(Boolean)));
+  }
+
+  /** A demo name from the old prototype list that is not a real user of this arot. */
+  private isDemoStaffName(name: string): boolean {
+    return DEFAULT_STAFF_MEMBERS.includes(name) && !this.teamStaffNames.includes(name);
+  }
+
   public getStaffList(): string[] {
+    const sess = authService.getSession();
+    if (sess) {
+      // Logged in: real users of this arot plus names typed in under "অন্যান্য", never the demo list.
+      const names: string[] = [];
+      if (sess.user.role === 'arot_admin') names.push(sess.user.displayName.trim());
+      names.push(...this.teamStaffNames, ...this.getSavedCustomStaffNames().filter((n) => !this.isDemoStaffName(n)));
+      return Array.from(new Set(names.filter(Boolean)));
+    }
     const storage = getSafeStorage();
     if (storage) {
       const saved = storage.getItem(this.scopedKey('dainik_toka_staff_list_v1'));
@@ -5381,6 +5411,17 @@ export class StorageService {
       return [...DEFAULT_STAFF_MEMBERS];
     }
     return [];
+  }
+
+  private getSavedCustomStaffNames(): string[] {
+    const saved = getSafeStorage()?.getItem(this.scopedKey('dainik_toka_staff_list_v1'));
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed.filter((n): n is string => typeof n === 'string') : [];
+    } catch {
+      return [];
+    }
   }
 
   public addCustomStaffMember(name: string): void {
@@ -5447,13 +5488,14 @@ export class StorageService {
     if (sess && (sess.user.role === 'staff' || sess.user.role === 'moderator')) {
       return sess.user.displayName.trim();
     }
-    if (this.staffUserName && this.staffUserName.trim()) {
+    // A logged-in admin never writes as one of the old demo names (e.g. মননা): their own name is used instead.
+    if (this.staffUserName && this.staffUserName.trim() && !(sess && this.isDemoStaffName(this.staffUserName.trim()))) {
       return this.staffUserName.trim();
     }
     const storage = getSafeStorage();
     if (storage) {
       const saved = storage.getItem(this.scopedKey('dainik_toka_staff_user_name_v1'));
-      if (saved && saved.trim()) {
+      if (saved && saved.trim() && !(sess && this.isDemoStaffName(saved.trim()))) {
         this.staffUserName = saved.trim();
         return this.staffUserName;
       }

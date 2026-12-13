@@ -3738,6 +3738,32 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
     .chalan-copy-content { height: 100% !important; min-height: 0 !important; }
     .chalan-empty-space { flex: 0 0 3mm !important; }
     .chalan-vertical-divider { align-self: stretch !important; }
+    /* Client's layout: the supplier copy (left) fills the sheet's height, the arot copy (right)
+       hugs its content and sits vertically centred; no cut line and no "Powered by" footer. */
+    /* Measured from the client's reference print (Letter paper): 10.8mm side margins, 2.4mm top,
+       supplier copy 113.6mm wide, 9.4mm gap, arot copy 71.2mm wide. 194.2mm also fits A4 paper. */
+    /* size auto: use the paper chosen in the print dialog; a fixed A4 size made Chrome shrink it ~6% on Letter. */
+    @page { size: auto; margin: 0; }
+    .chalan-print-page,
+    .chalan-print-page:last-child {
+      width: 194.2mm !important;
+      min-width: 194.2mm !important;
+      max-width: 194.2mm !important;
+      height: 274.6mm !important;
+      max-height: 274.6mm !important;
+      margin: 2.4mm auto 0 auto !important;
+      padding: 0 !important;
+      grid-template-columns: 113.6mm 9.4mm 71.2mm !important;
+      column-gap: 0 !important;
+    }
+    .chalan-print-page { align-items: stretch !important; }
+    .chalan-vertical-divider { justify-self: center !important; }
+    .chalan-copy.copy-supplier { height: 100% !important; }
+    .chalan-copy.copy-shop { height: auto !important; align-self: center !important; }
+    .chalan-copy.copy-shop .chalan-writing-space { display: none !important; }
+    .chalan-print-footer { display: none !important; }
+    .chalan-vertical-divider { border-left-color: transparent !important; }
+    .chalan-divider-scissors { display: none !important; }
     /* Stacked: korton box under the rows table, its 6 items in two columns so it stays short. */
     .chalan-body-split.is-stacked { grid-template-columns: minmax(0, 1fr) !important; }
     /* Labels stay on one line, so the auto-fit sees when they no longer fit (wrapping looked broken). */
@@ -3790,6 +3816,7 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
         function apply(z) { targets.forEach(function(el) { el.style.zoom = String(z); }); }
         var copy = content.closest('.chalan-copy');
         var page = content.closest('.chalan-print-page');
+        var isShopCopy = !!(copy && copy.classList.contains('copy-shop'));
         function fits() {
           if (copy && page && copy.scrollHeight > page.clientHeight - 2) return false;
           var range = document.createRange();
@@ -3807,8 +3834,10 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
           });
         }
         // Binary search the zoom; it may also go below 1 when a long chalan would not fit otherwise.
+        // The arot copy (right) keeps its natural compact size (client's layout): it may only shrink to fit.
         function search() {
-          var lo = 0.5, hi = 3;
+          var lo = 0.5, hi = isShopCopy ? 1 : 3;
+          if (isShopCopy) { apply(1); if (fits()) return 1; }
           for (var i = 0; i < 16; i++) {
             var mid = (lo + hi) / 2;
             apply(mid);
@@ -3821,7 +3850,7 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
         var split = content.querySelector('.chalan-body-split');
         if (split) split.classList.remove('is-stacked'); // fit runs again after fonts load: start side-by-side
         var best = search(), stacked = false;
-        if (split) {
+        if (split && !isShopCopy) {
           split.classList.add('is-stacked');
           var zStacked = search();
           if (zStacked > best) { best = zStacked; stacked = true; }
@@ -3829,13 +3858,18 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
         }
         apply(best * 0.98);
       });
-      // Give both copies of a sheet the same height so they line up after cutting.
-      document.querySelectorAll('.chalan-print-page').forEach(function(pg) {
-        var copies = pg.querySelectorAll('.chalan-copy');
-        copies.forEach(function(c) { c.style.removeProperty('height'); });
-        var h = 0;
-        copies.forEach(function(c) { h = Math.max(h, c.offsetHeight); });
-        copies.forEach(function(c) { c.style.setProperty('height', h + 'px', 'important'); });
+      // Client's layout: the arot copy (right) is a smaller version, about three quarters of the sheet's height.
+      document.querySelectorAll('.chalan-copy.copy-shop').forEach(function(copy) {
+        var page = copy.closest('.chalan-print-page');
+        var content = copy.querySelector('.chalan-copy-content');
+        if (!page || !content) return;
+        content.style.removeProperty('zoom');
+        var limit = page.clientHeight * 0.741; // 203.4mm of 274.6mm, as in the reference
+        var z = 1;
+        while (copy.offsetHeight > limit && z > 0.6) {
+          z -= 0.02;
+          content.style.zoom = String(z);
+        }
       });
     }
     window.addEventListener('beforeprint', fitChalanTitles);

@@ -335,7 +335,7 @@ export function viewCustomerDetails(customerId: string): void {
   if (addrEl) addrEl.textContent = cust.address || 'ঠিকানা নেই';
   if (mobEl) mobEl.textContent = cust.mobile ? toBengaliNumber(cust.mobile) : 'মোবাইল নেই';
   if (statEl) statEl.textContent = cust.status === 'active' ? 'সক্রিয়' : 'নিষ্ক্রিয়';
-  if (creatEl) creatEl.textContent = toBengaliNumber(cust.createdAt || '০১ জানুয়ারি ২০২৬');
+  if (creatEl) creatEl.textContent = cust.createdAt ? toBengaliNumber(cust.createdAt) : '-';
 
   // Calculate transactions for this customer across all current Toka rows
   let trxCount = 0;
