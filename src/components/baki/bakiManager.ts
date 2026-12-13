@@ -34,6 +34,7 @@ import {
   handlePrintWholesalerStatement
 } from './wholesalerStatementPrint';
 import type { Customer, DueEntry, PaymentEntry, DueStatusFilter } from '../../types/index';
+import { filterEntriesByDateRange, type BakiDateRangeOption } from './data/dateRange';
 
 // Current in-memory editable state for the "বাকি ও জমা ছক" modal
 interface ModalWorkingLedger {
@@ -45,7 +46,7 @@ interface ModalWorkingLedger {
 let activeModalLedger: ModalWorkingLedger | null = null;
 
 // Date Range Option for Due History Filtering
-export type BakiDateRangeOption = 'lifetime' | 'current_month' | 'custom';
+export type { BakiDateRangeOption };
 let currentBakiDateRangeOption: BakiDateRangeOption = 'lifetime';
 let customStartDate: string = '';
 let customEndDate: string = '';
@@ -73,51 +74,9 @@ export function parseEntryDate(entry: { date: string; createdAt?: string }): Dat
   return null;
 }
 
-/**
- * Filter entries according to the active 3-option date filter
- */
+/** Filter entries according to the active 3-option date filter. */
 function filterEntriesByDate<T extends { date: string; createdAt?: string }>(entries: T[]): T[] {
-  if (currentBakiDateRangeOption === 'lifetime') {
-    return entries;
-  }
-
-  if (currentBakiDateRangeOption === 'current_month') {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const startOfMonthKey = `${y}-${m}-01`;
-    const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
-    const endOfMonthKey = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
-    return entries.filter((e) => {
-      const key = toCanonicalDateKey(e.date || e.createdAt);
-      if (!key) return true;
-      return key >= startOfMonthKey && key <= endOfMonthKey;
-    });
-  }
-
-  if (currentBakiDateRangeOption === 'custom') {
-    const startKey = customStartDate ? toCanonicalDateKey(customStartDate) : '';
-    const endKey = customEndDate ? toCanonicalDateKey(customEndDate) : '';
-
-    return entries.filter((e) => {
-      const key = toCanonicalDateKey(e.date || e.createdAt);
-      if (!key) return true;
-
-      // Exact single date filter (e.g. user selected 19/09/2026)
-      if (startKey && (!endKey || startKey === endKey)) {
-        return key === startKey;
-      }
-      if (!startKey && endKey) {
-        return key <= endKey;
-      }
-      if (startKey && endKey) {
-        return key >= startKey && key <= endKey;
-      }
-      return true;
-    });
-  }
-
-  return entries;
+  return filterEntriesByDateRange(entries, currentBakiDateRangeOption, customStartDate, customEndDate);
 }
 
 /**

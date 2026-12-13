@@ -8,22 +8,34 @@ import { invalidateView } from '@/src/lib/viewStore';
 import { storageService, type DeletedItem } from '../../services/storage/storageService';
 import { toBengaliNumber } from '../../utils/bengali';
 import { showToast } from '../baki/bakiManager';
+import { getRetentionInfo } from './data/retention';
 
 const RESTORE_PAGE_LIMIT = 50;
-export type RestoreCategory = 'all' | 'row' | 'kachi' | 'cash_receipt' | 'cash_expense' | 'due' | 'payment';
+export type RestoreCategory = 'all' | 'row' | 'kachi' | 'cash_receipt' | 'cash_expense' | 'due' | 'payment' | 'expired';
 let activeCategoryFilter: RestoreCategory = 'all';
 let searchQuery: string = '';
 let restorePageLimit: number = RESTORE_PAGE_LIMIT;
 let restoreSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingRestoreItem: DeletedItem | null = null;
 let pendingPermanentDeleteItem: DeletedItem | null = null;
+let purgeExpiredRunning = false;
+/** Count shown in the approval modal, fixed when the modal opens. */
+let pendingPurgeCount = 0;
+
+/** Records whose 30 days in Restore are over (waiting for the admin's approval). */
+function getExpiredDeletedItems(allDeletedItems: DeletedItem[], now = Date.now()): DeletedItem[] {
+  return allDeletedItems.filter((item) => getRetentionInfo(item.deletedAt, now).expired);
+}
 
 function filterDeletedItemsList(allDeletedItems: DeletedItem[]): DeletedItem[] {
   const q = searchQuery.trim().toLowerCase();
+  const now = Date.now();
   const filtered: DeletedItem[] = [];
   for (let i = 0; i < allDeletedItems.length; i++) {
     const item = allDeletedItems[i];
-    if (activeCategoryFilter === 'due' || activeCategoryFilter === 'payment') {
+    if (activeCategoryFilter === 'expired') {
+      if (!getRetentionInfo(item.deletedAt, now).expired) continue;
+    } else if (activeCategoryFilter === 'due' || activeCategoryFilter === 'payment') {
       if (item.type !== 'due' && item.type !== 'payment') continue;
     } else if (activeCategoryFilter !== 'all' && item.type !== activeCategoryFilter) {
       continue;
@@ -72,8 +84,11 @@ let backupDiagnostics: BackupDiagnosticsState = { status: 'loading', stats: null
 
 export interface RestoreViewModel {
   isAdmin: boolean;
+  /** May approve permanent deletion. */
+  canDelete: boolean;
+  purgeRunning: boolean;
   total: number;
-  counts: Record<'all' | 'row' | 'kachi' | 'cash_receipt' | 'cash_expense' | 'due', number>;
+  counts: Record<'all' | 'row' | 'kachi' | 'cash_receipt' | 'cash_expense' | 'due' | 'expired', number>;
   activeCategory: RestoreCategory;
   searchQuery: string;
   filteredCount: number;
@@ -84,9 +99,10 @@ export interface RestoreViewModel {
 /** Pure view model for the restore screen (no DOM). */
 export function getRestoreViewModel(): RestoreViewModel {
   const isAdmin = storageService.canPerformAction('restore', 'view');
-  const counts = { all: 0, row: 0, kachi: 0, cash_receipt: 0, cash_expense: 0, due: 0 };
+  const canDelete = storageService.canPerformAction('restore', 'delete');
+  const counts = { all: 0, row: 0, kachi: 0, cash_receipt: 0, cash_expense: 0, due: 0, expired: 0 };
   if (!isAdmin) {
-    return { isAdmin, total: 0, counts, activeCategory: activeCategoryFilter, searchQuery, filteredCount: 0, visibleItems: [], remaining: 0 };
+    return { isAdmin, canDelete, purgeRunning: purgeExpiredRunning, total: 0, counts, activeCategory: activeCategoryFilter, searchQuery, filteredCount: 0, visibleItems: [], remaining: 0 };
   }
   const allDeletedItems = storageService.getDeletedItems();
   counts.all = allDeletedItems.length;
@@ -98,10 +114,13 @@ export function getRestoreViewModel(): RestoreViewModel {
     else if (t === 'cash_expense') counts.cash_expense++;
     else if (t === 'due' || t === 'payment') counts.due++;
   }
+  counts.expired = getExpiredDeletedItems(allDeletedItems).length;
   const filtered = filterDeletedItemsList(allDeletedItems);
   const visibleCount = Math.min(filtered.length, restorePageLimit);
   return {
     isAdmin,
+    canDelete,
+    purgeRunning: purgeExpiredRunning,
     total: allDeletedItems.length,
     counts,
     activeCategory: activeCategoryFilter,
@@ -117,8 +136,8 @@ export function getBackupDiagnosticsState(): BackupDiagnosticsState {
 }
 
 /** Items currently shown in the restore / permanent-delete confirmation modals. */
-export function getPendingRestoreItems(): { restore: DeletedItem | null; permanentDelete: DeletedItem | null } {
-  return { restore: pendingRestoreItem, permanentDelete: pendingPermanentDeleteItem };
+export function getPendingRestoreItems(): { restore: DeletedItem | null; permanentDelete: DeletedItem | null; purgeCount: number } {
+  return { restore: pendingRestoreItem, permanentDelete: pendingPermanentDeleteItem, purgeCount: pendingPurgeCount };
 }
 
 export function loadMoreRestoreItems(): void {
@@ -360,4 +379,57 @@ export function confirmPermanentDeleteItem(): void {
   } else {
     showToast('স্থায়ীভাবে মুছে ফেলা ব্যর্থ হয়েছে বা অনুমতি নেই', 'error');
   }
+}
+
+// ---------------------------------------------------------------------------
+// 30-day retention: permanent deletion only with the admin's final approval
+// ---------------------------------------------------------------------------
+export function openPurgeExpiredConfirmModal(): void {
+  if (!storageService.canPerformAction('restore', 'delete')) {
+    showToast('অননুমোদিত: স্থায়ীভাবে মুছে ফেলার অনুমতি শুধু অ্যাডমিনের', 'error');
+    return;
+  }
+  pendingPurgeCount = getExpiredDeletedItems(storageService.getDeletedItems()).length;
+  if (pendingPurgeCount === 0) {
+    showToast('৩০ দিন পূর্ণ হয়েছে এমন কোনো এন্ট্রি নেই', 'info');
+    return;
+  }
+  invalidateView('restore-modal');
+  document.getElementById('modal-purge-expired-confirm')?.classList.add('active');
+}
+
+export function closePurgeExpiredConfirmModal(): void {
+  document.getElementById('modal-purge-expired-confirm')?.classList.remove('active');
+}
+
+/** Admin approved: permanently delete every record whose 30 days are over, in small batches. */
+export async function confirmPurgeExpiredItems(): Promise<void> {
+  if (purgeExpiredRunning) return;
+  if (!storageService.canPerformAction('restore', 'delete')) {
+    showToast('অননুমোদিত: স্থায়ীভাবে মুছে ফেলার অনুমতি শুধু অ্যাডমিনের', 'error');
+    return;
+  }
+  const expired = getExpiredDeletedItems(storageService.getDeletedItems());
+  closePurgeExpiredConfirmModal();
+  if (expired.length === 0) return;
+
+  purgeExpiredRunning = true;
+  renderRestoreView();
+  let deleted = 0;
+  try {
+    // Rows go after their kachi check; deleting a kachi first would make its rows "not found".
+    const ordered = [...expired.filter((i) => i.type !== 'kachi'), ...expired.filter((i) => i.type === 'kachi')];
+    for (let i = 0; i < ordered.length; i++) {
+      const item = ordered[i];
+      if (storageService.permanentlyDeleteDeletedItem(item.type, item.id, item.parentId)) deleted++;
+      if (i % 50 === 49) await new Promise((r) => setTimeout(r, 0)); // keep the tablet responsive
+    }
+  } finally {
+    purgeExpiredRunning = false;
+  }
+  const failed = expired.length - deleted;
+  if (failed === 0) showToast(`${toBengaliNumber(deleted)} টি এন্ট্রি স্থায়ীভাবে মুছে ফেলা হয়েছে`, 'success');
+  else showToast(`${toBengaliNumber(deleted)} টি মুছে ফেলা হয়েছে, ${toBengaliNumber(failed)} টি মোছা যায়নি`, 'warning');
+  if (activeCategoryFilter === 'expired') activeCategoryFilter = 'all';
+  renderRestoreView();
 }

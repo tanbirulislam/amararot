@@ -8,18 +8,21 @@ import { toBengaliNumber } from '../../utils/bengali';
 import { Button } from '../ui/button';
 import {
   closePermanentDeleteConfirmModal,
+  closePurgeExpiredConfirmModal,
   closeRestoreConfirmModal,
   confirmPermanentDeleteItem,
+  confirmPurgeExpiredItems,
   confirmRestoreItem,
 } from './restoreManager';
 import { usePendingRestoreItems } from './data/useRestoreData';
+import { RESTORE_RETENTION_DAYS } from './data/retention';
 import { formatDeletedAt } from './data/format';
 
 /** Open/close is still toggled by restoreManager via the `active` class; the content is React. */
 const OVERLAY_CLASS = 'modal-overlay fixed inset-0 z-999 hidden items-center justify-center bg-slate-900/45 p-4 [&.active]:flex print:hidden!';
 
 export function RestoreModals() {
-  const { restore, permanentDelete } = usePendingRestoreItems();
+  const { restore, permanentDelete, purgeCount } = usePendingRestoreItems();
   return (
     <>
       <ConfirmModal
@@ -55,6 +58,24 @@ export function RestoreModals() {
         confirm={
           <Button id="btn-confirm-permanent-delete" variant="destructive" className="flex-1 font-bold" onClick={confirmPermanentDeleteItem}>
             হ্যাঁ, স্থায়ীভাবে মুছে ফেলুন
+          </Button>
+        }
+      />
+      <ConfirmModal
+        id="modal-purge-expired-confirm"
+        icon={<TriangleAlert className="size-5" aria-hidden />}
+        title="অ্যাডমিন অনুমোদন: স্থায়ী ডিলিট"
+        tone="red"
+        bigIcon={<Trash2 className="mx-auto size-8 text-red-600" aria-hidden />}
+        textId="purge-expired-confirm-text"
+        text={`${toBengaliNumber(purgeCount)} টি এন্ট্রির ${toBengaliNumber(RESTORE_RETENTION_DAYS)} দিন পূর্ণ হয়েছে। এগুলো স্থায়ীভাবে মুছে ফেলবেন?`}
+        note="স্থায়ীভাবে মুছে ফেললে আর ফিরিয়ে আনা যাবে না। সক্রিয় কোনো হিসাবে এর প্রভাব পড়বে না।"
+        item={null}
+        detailId="purge-expired-confirm-detail"
+        onClose={closePurgeExpiredConfirmModal}
+        confirm={
+          <Button variant="destructive" className="flex-1 font-bold" onClick={() => void confirmPurgeExpiredItems()}>
+            হ্যাঁ, অনুমোদন দিচ্ছি
           </Button>
         }
       />

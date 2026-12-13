@@ -10,3 +10,10 @@ export function formatAmountOrQty(item: DeletedItem): string {
   if (item.quantity !== undefined) return `${toBengaliNumber(item.quantity)} বিরা`;
   return '—';
 }
+
+/** "DD/MM/YYYY" in Bengali digits. */
+export function formatBengaliDate(d: Date): string {
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return toBengaliNumber(`${dd}/${mm}/${d.getFullYear()}`);
+}

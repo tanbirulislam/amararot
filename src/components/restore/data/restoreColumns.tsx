@@ -5,7 +5,9 @@ import type { DeletedItem } from '../../../services/storage/storageService';
 import { cn } from '@/src/lib/utils';
 import { openPermanentDeleteConfirmModal, openRestoreConfirmModal } from '../restoreManager';
 import { getTypeBadge } from './categories';
-import { formatAmountOrQty, formatDeletedAt } from './format';
+import { formatAmountOrQty, formatBengaliDate, formatDeletedAt } from './format';
+import { getRetentionInfo } from './retention';
+import { toBengaliNumber } from '../../../utils/bengali';
 
 export const restoreColumns: DataTableColumn<DeletedItem>[] = [
   {
@@ -46,6 +48,28 @@ export const restoreColumns: DataTableColumn<DeletedItem>[] = [
         <div className="text-[11px] text-slate-400">{formatDeletedAt(item.deletedAt)}</div>
       </>
     ),
+  },
+  {
+    id: 'retention',
+    header: 'স্থায়ী ডিলিটের নির্ধারিত তারিখ',
+    width: 'w-[170px]',
+    cell: (item) => {
+      const r = getRetentionInfo(item.deletedAt);
+      if (!r.dueAt) return <span className="text-[11px] text-slate-400">—</span>;
+      return (
+        <>
+          <div className="text-xs font-bold text-slate-700">{formatBengaliDate(r.dueAt)}</div>
+          <div
+            className={cn(
+              'mt-0.5 inline-block rounded border px-1.5 py-0.5 text-[11px] font-bold',
+              r.expired ? 'border-red-300 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-800'
+            )}
+          >
+            {r.expired ? 'মেয়াদ শেষ • অনুমোদনের অপেক্ষায়' : `আরও ${toBengaliNumber(r.daysLeft)} দিন সংরক্ষিত`}
+          </div>
+        </>
+      );
+    },
   },
   {
     id: 'actions',

@@ -80,7 +80,8 @@ function getExpectedViewSignature(viewName: ViewType, optKachiId?: string): stri
     case 'dashboard':
       return `${storageService.getKachiDataVersion()}|${storageService.getCustomerDataVersion()}|${scopeSig}`;
     case 'restore':
-      return `${storageService.getKachiDataVersion()}|${storageService.getDueDataVersion()}|${storageService.getCashDataVersion()}|${storageService.getCustomerDataVersion()}|${scopeSig}`;
+      // The day is part of it: "30 days over" changes with the date even when no data changed.
+      return `${storageService.getKachiDataVersion()}|${storageService.getDueDataVersion()}|${storageService.getCashDataVersion()}|${storageService.getCustomerDataVersion()}|${scopeSig}|${new Date().toDateString()}`;
     default:
       return `${Date.now()}`;
   }

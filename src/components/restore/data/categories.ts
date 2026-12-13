@@ -8,6 +8,7 @@ export const CATEGORY_FILTERS: { value: RestoreCategory; countKey: keyof Restore
   { value: 'cash_receipt', countKey: 'cash_receipt', label: 'ক্যাশ জমা' },
   { value: 'cash_expense', countKey: 'cash_expense', label: 'ক্যাশ খরচ' },
   { value: 'due', countKey: 'due', label: 'বাকি ও জমা' },
+  { value: 'expired', countKey: 'expired', label: '৩০ দিন পূর্ণ' },
 ];
 
 export function isCategoryActive(active: RestoreCategory, value: RestoreCategory): boolean {

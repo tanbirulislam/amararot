@@ -32,6 +32,8 @@ const ICON = 'inline size-3.5 align-[-0.125em]';
 /** Body of #modal-save-status-info. */
 export function SaveStatusModalContent() {
   const s = useSaveStatus();
+  // Save times are read from the clock: render them only on the client, after hydration.
+  if (!s.ready) return null;
 
   const localStatus =
     s.localStatus === 'saved' ? (
