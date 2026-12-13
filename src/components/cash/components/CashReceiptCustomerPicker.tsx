@@ -1,7 +1,7 @@
 'use client';
 
 import { MapPin, Phone, User } from 'lucide-react';
-import { useViewVersion } from '@/src/lib/viewStore';
+import { useHydrated, useViewVersion } from '@/src/lib/viewStore';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { NativeSelect } from '../../ui/native-select';
@@ -14,10 +14,22 @@ import {
   selectCashReceiptCustomer,
 } from '../cashKhataManager';
 
+const EMPTY_PICKER_MODEL: ReturnType<typeof getCashReceiptPickerModel> = {
+  search: '',
+  customers: [],
+  matches: null,
+  selected: null,
+  selectedId: '',
+};
+
 /** Customer search + selection inside the cash receipt modal. */
 export function CashReceiptCustomerPicker() {
   useViewVersion('cash-receipt-picker');
-  const { search, customers, matches, selected, selectedId } = getCashReceiptPickerModel();
+  // The server has no customer list; render the empty picker until hydration is done so both match.
+  const hydrated = useHydrated();
+  const { search, customers, matches, selected, selectedId } = hydrated
+    ? getCashReceiptPickerModel()
+    : EMPTY_PICKER_MODEL;
   return (
     <div className="relative flex flex-col gap-1.5">
       <label className="text-[13.5px] font-semibold text-slate-700" htmlFor="cash-receipt-cust-search">

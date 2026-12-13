@@ -4,6 +4,7 @@ import { KeyRound, LogOut, UserRound } from 'lucide-react';
 import { useViewVersion } from '@/src/lib/viewStore';
 import { callGlobal } from '../../lib/globalActions';
 import { Button } from '../ui/button';
+import { AutoScreenshotButton } from './AutoScreenshotButton';
 import { getHeaderAuthModel } from './navigation';
 
 /** Logged-in user chip + account actions in the app header. */
@@ -22,6 +23,7 @@ export function HeaderAuthArea() {
           <span className="truncate text-[11px] font-bold text-green-700 sm:max-w-[220px]" title={user.roleLabel}>{user.roleLabel}</span>
         </div>
       </div>
+      <AutoScreenshotButton />
       <Button
         size="icon"
         variant="outline"

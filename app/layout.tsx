@@ -40,12 +40,13 @@ export default function RootLayout({
   return (
     <html lang="bn" translate="no" suppressHydrationWarning className="[&:root]:scheme-light! [&&]:bg-[#ffffff]! [&&]:text-[#1e293b]! [&&]:scheme-light! print:p-0! print:m-0! print:bg-[#ffffff]! print:text-[#000000]! print:min-h-0! print:h-auto! print:[font-family:Hind_Siliguri,-apple-system,BlinkMacSystemFont,sans-serif]! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! min-h-screen">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link
           href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
+          crossOrigin="anonymous"
         />
       </head>
       <body className="py-5 px-4 [font-family:Hind_Siliguri,-apple-system,BlinkMacSystemFont,Segoe_UI,Roboto,Noto_Sans_Bengali,sans-serif] leading-normal min-h-screen [&&]:bg-[#ffffff]! [&&]:text-[#1e293b]! [&&]:scheme-light! print:p-0! print:m-0! print:bg-[#ffffff]! print:text-[#000000]! print:min-h-0! print:h-auto! print:[font-family:Hind_Siliguri,-apple-system,BlinkMacSystemFont,sans-serif]! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! print:[&.is-printing-pos-memo.paper-58mm]:w-[58mm]! print:[&.is-printing-pos-memo.paper-58mm]:max-w-[58mm]! print:[&.is-printing-pos-memo.paper-80mm]:w-[80mm]! print:[&.is-printing-pos-memo.paper-80mm]:max-w-[80mm]!">
