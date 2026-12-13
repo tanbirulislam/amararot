@@ -28,6 +28,7 @@ import {
   type CloudRecord,
 } from '../lib/cloudSyncShared';
 import type { ArotUserPublic, ModuleId, PermissionAction } from '../types/auth';
+import type { JsonRecord } from '../lib/jsonRecord';
 
 interface StoredRecord {
   section: string;
@@ -146,7 +147,8 @@ async function withMongoTransaction<T>(db: Db, fn: (session: ClientSession | und
     });
     transactionsSupported = true;
     return result as T;
-  } catch (err: any) {
+  } catch (caught) {
+    const err = caught as { code?: number; message?: string } | null;
     // 20 = IllegalOperation ("Transaction numbers are only allowed on a replica set member or mongos")
     if (transactionsSupported === null && (err?.code === 20 || /replica set|Transaction numbers/i.test(String(err?.message)))) {
       transactionsSupported = false;
@@ -209,7 +211,9 @@ async function writeRecords(arotId: string, recs: Array<Omit<StoredRecord, 'rev'
       const counter = await db
         .collection('arot_state_counters')
         .findOneAndUpdate({ arotId }, { $inc: { rev: recs.length } }, { upsert: true, returnDocument: 'after', session });
-      const endRev = (counter as any)?.rev ?? (counter as any)?.value?.rev;
+      // The driver returns the document itself (v6+) or a { value } wrapper (older versions).
+      const counterDoc = counter as { rev?: number; value?: { rev?: number } } | null;
+      const endRev = counterDoc?.rev ?? counterDoc?.value?.rev;
       let rev = Number(endRev) - recs.length;
       const out = recs.map((r) => ({ ...r, rev: ++rev }));
       await db.collection('arot_state_records').bulkWrite(
@@ -248,7 +252,7 @@ function isAdmin(user: ArotUserPublic): boolean {
   return user.role === 'arot_admin' || user.role === 'platform_super_admin';
 }
 
-type Obj = Record<string, any>;
+type Obj = JsonRecord;
 
 /** What a restricted (staff / limited moderator) user may see of a kachi: own kachi or own rows. */
 function filterKachiForUser(user: ArotUserPublic, kachi: Obj): Obj | null {

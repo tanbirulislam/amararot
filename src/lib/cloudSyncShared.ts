@@ -9,6 +9,7 @@
  * `rev` is a per-arot counter, so a device can ask "give me everything after rev N".
  */
 import type { ModuleId } from '../types/auth';
+import type { JsonRecord } from './jsonRecord';
 
 export type CloudSectionKind = 'array' | 'map' | 'meta';
 
@@ -109,7 +110,7 @@ export function hashString(str: string, seed = 0): string {
 // ---------------------------------------------------------------------------
 // Conflict merge (two devices changed the same record since they last synced)
 // ---------------------------------------------------------------------------
-type Obj = Record<string, any>;
+type Obj = JsonRecord;
 const isObj = (v: unknown): v is Obj => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const ID_FIELDS = ['id', 'auditId', 'postingId', 'customerId', 'entryId'];
 

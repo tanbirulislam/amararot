@@ -11,9 +11,34 @@ concurrency:
 
 env:
   VPS_HOST: 189.72.183.140
+  LIVE_DIR: /var/www/amararot
+  RELEASE_DIR: /var/www/amararot-release
 
 jobs:
+  # Lint + type check on GitHub first: a broken commit never reaches the server.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint (no errors, no warnings)
+        run: npx eslint . --max-warnings 0
+
+      - name: Type check
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+
   deploy:
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,28 +48,44 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          echo "Key lines: $(wc -l < ~/.ssh/id_ed25519)"
           head -1 ~/.ssh/id_ed25519 | grep -q 'BEGIN OPENSSH PRIVATE KEY' || { echo "::error::VPS_SSH_KEY does not start with BEGIN line"; exit 1; }
           ssh-keygen -y -f ~/.ssh/id_ed25519 > /dev/null || { echo "::error::VPS_SSH_KEY is malformed"; exit 1; }
-          echo "Key OK"
           echo "189.72.183.140 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII1XCHzMvCl8ygKNpAA8YH2/t8u2xH5+1NxnG0T+zZc6" >> ~/.ssh/known_hosts
-          ssh -o ConnectTimeout=20 root@$VPS_HOST 'echo "Server connected"' 
+          ssh -o ConnectTimeout=20 root@$VPS_HOST 'echo "Server connected"'
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
 
-      - name: Upload code
+      # The code goes to a separate release folder; the live site keeps running untouched.
+      - name: Upload code to release folder
         run: |
+          ssh root@$VPS_HOST "mkdir -p $RELEASE_DIR"
           rsync -az --delete \
             --exclude node_modules --exclude .next --exclude '.env*' \
             --exclude .data --exclude .git --exclude tsconfig.tsbuildinfo \
-            ./ root@$VPS_HOST:/var/www/amararot/
+            ./ root@$VPS_HOST:$RELEASE_DIR/
 
-      - name: Build and restart
+      # If install or build fails here, the deploy stops and the live site is not touched.
+      - name: Build release
         run: |
-          ssh root@$VPS_HOST 'set -e
-            cd /var/www/amararot
-            npm ci --no-audit --no-fund
-            NODE_OPTIONS=--max-old-space-size=2048 npm run build
-            pm2 restart amararot
-            sleep 5
-            curl -fsS http://127.0.0.1:3000/api/health'
+          ssh root@$VPS_HOST "set -e
+            cd $RELEASE_DIR
+            ln -sfn $LIVE_DIR/.env .env
+            npm ci --no-audit --no-fund --loglevel=error
+            NODE_OPTIONS=--max-old-space-size=2048 npm run build"
+
+      # Only a successful build is copied over the live folder (.env and .data stay as they are).
+      - name: Switch live site to the new build
+        run: |
+          ssh root@$VPS_HOST "set -e
+            rsync -a --delete --exclude .env --exclude .data $RELEASE_DIR/ $LIVE_DIR/
+            pm2 restart amararot --update-env"
+
+      - name: Health check
+        run: |
+          ssh root@$VPS_HOST 'for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:3000/api/health; then echo; echo "Site is up"; exit 0; fi
+              sleep 2
+            done
+            echo "::error::Site did not come up after restart"
+            pm2 logs amararot --nostream --lines 40
+            exit 1'

@@ -13,7 +13,7 @@ import {
   parseBengaliOrEnglishNumber,
   bengaliToEnglishDigits
 } from '../../utils/bengali';
-import { generateCustomerCode, formatCustomerCode, formatCurrency } from '../../utils/calculations';
+import { formatCustomerCode, formatCurrency } from '../../utils/calculations';
 import { updateCustomerCountBadge } from '../common/navigation';
 import type { Customer, CustomerStatusFilter } from '../../types/index';
 

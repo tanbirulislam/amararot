@@ -554,7 +554,6 @@ export function handleExpenseTypeSelectChange(newType?: string): void {
   if (typeSelect && newType) typeSelect.value = newType;
 
   const catGroup = document.getElementById('cash-expense-cat-group');
-  const catSelect = document.getElementById('cash-expense-cat-select') as HTMLSelectElement | null;
   const descInput = document.getElementById('cash-expense-desc-input') as HTMLInputElement | null;
   const descLabel = document.getElementById('cash-expense-desc-label');
 

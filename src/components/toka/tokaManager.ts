@@ -2002,7 +2002,7 @@ interface TokaDagClickTrack {
   kachiId: string;
   rowId: string;
   time: number;
-  timer: any;
+  timer: ReturnType<typeof setTimeout> | undefined;
 }
 
 let tokaClickTracker: TokaDagClickTrack | null = null;
@@ -2112,9 +2112,9 @@ function executeTokaSameDagDblClick(kachiId: string, rowId: string): void {
 }
 
 if (typeof window !== 'undefined') {
-  (window as any).handleToggleSameDagMark = handleToggleSameDagMark;
-  (window as any).handleSameDagDblClick = handleSameDagDblClick;
-  (window as any).updateKachiDagLines = updateKachiDagLines;
+  window.handleToggleSameDagMark = handleToggleSameDagMark;
+  window.handleSameDagDblClick = handleSameDagDblClick;
+  window.updateKachiDagLines = updateKachiDagLines;
 }
 
 export function handleCustomerNoteChange(kachiId: string, customerName: string, noteVal: string): void {

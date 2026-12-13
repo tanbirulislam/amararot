@@ -335,7 +335,7 @@ export async function confirmChangeOwnPassword(): Promise<void> {
   }
 
   closeChangePasswordModal();
-  const win = window as any;
+  const win = window;
   if (typeof win?.showToast === 'function') {
     win.showToast('আপনার পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে।', 'success');
   }

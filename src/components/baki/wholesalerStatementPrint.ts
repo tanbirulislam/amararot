@@ -19,16 +19,12 @@ import {
   getFormattedBengaliTime
 } from '../../utils/bengali';
 import { formatCustomerCode } from '../../utils/calculations';
-import { PAN_LEAF_HEADER_LOGO_SVG } from '../chalan/chalanManager';
-import { KOTIYAN_PAN_LEAF_WATERMARK_SVG } from '../kotiyan/kotiyanManager';
-import type { Customer, DueEntry, PaymentEntry } from '../../types/index';
 import { printHtmlDocument } from '@/src/lib/print/printDocument';
 
 export type StatementOption = 'full' | 'single_day';
 
 let statementActiveCustomerId: string | null = null;
 let currentStatementOption: StatementOption = 'full';
-let currentStatementDate: string = getFormattedToday();
 
 export function openWholesalerStatementModal(customerId?: string): void {
   if (!storageService.canPerformAction('baki', 'print')) {
@@ -66,7 +62,6 @@ export function openWholesalerStatementModal(customerId?: string): void {
   if (radioDay) radioDay.checked = false;
   if (dateRow) dateRow.style.display = 'none';
 
-  currentStatementDate = getFormattedToday();
   if (dateInput) {
     // Set today in YYYY-MM-DD for date input
     const now = new Date();

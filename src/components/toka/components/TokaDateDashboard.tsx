@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { storageService } from '../../../services/storage/storageService';
 import { toBengaliNumber } from '../../../utils/bengali';
 import { formatCurrency } from '../../../utils/calculations';
@@ -33,33 +33,39 @@ const MODES: { id: Mode; label: string }[] = [
 const EMPTY = { kachiCount: 0, entryCount: 0, totalBira: 0, totalTaka: 0 };
 
 /** Date-wise summary of kachi totals on the daily toka page (today / one date / date range). */
+/**
+ * Reads "today" and the local store while rendering, so it must sit inside <Suspense> (see
+ * TokaDaySections): Next then leaves it out of the prerendered HTML and renders it in the browser.
+ */
 export function TokaDateDashboard() {
   const [mode, setMode] = useState<Mode>('today');
   const [date, setDate] = useState(todayKey);
   const [from, setFrom] = useState(todayKey);
   const [to, setTo] = useState(todayKey);
-  const [summary, setSummary] = useState(EMPTY);
-
-  const recompute = useCallback(() => {
-    const filter =
-      mode === 'today' ? todayKey() : mode === 'date' ? date : { fromDate: from, toDate: to };
-    try {
-      const s = storageService.getTokaSummaryForCurrentUser(filter);
-      setSummary({ kachiCount: s.kachiCount, entryCount: s.entryCount, totalBira: s.totalBira, totalTaka: s.totalTaka });
-    } catch {
-      setSummary(EMPTY);
-    }
-  }, [mode, date, from, to]);
+  // Bumped whenever toka totals change, so the summary below is recomputed.
+  const [version, setVersion] = useState(0);
+  const today = todayKey();
 
   useEffect(() => {
-    recompute();
-    window.addEventListener(TOKA_TOTALS_EVENT, recompute);
-    return () => window.removeEventListener(TOKA_TOTALS_EVENT, recompute);
-  }, [recompute]);
+    const onTotalsChanged = () => setVersion((v) => v + 1);
+    window.addEventListener(TOKA_TOTALS_EVENT, onTotalsChanged);
+    return () => window.removeEventListener(TOKA_TOTALS_EVENT, onTotalsChanged);
+  }, []);
+
+  const summary = useMemo(() => {
+    void version;
+    const filter = mode === 'today' ? today : mode === 'date' ? date : { fromDate: from, toDate: to };
+    try {
+      const s = storageService.getTokaSummaryForCurrentUser(filter);
+      return { kachiCount: s.kachiCount, entryCount: s.entryCount, totalBira: s.totalBira, totalTaka: s.totalTaka };
+    } catch {
+      return EMPTY;
+    }
+  }, [mode, today, date, from, to, version]);
 
   const label =
     mode === 'today'
-      ? `আজকের তারিখ: ${bnDate(todayKey())}`
+      ? `আজকের তারিখ: ${bnDate(today)}`
       : mode === 'date'
         ? `তারিখ: ${bnDate(date)}`
         : `${bnDate(from)} থেকে ${bnDate(to)}`;

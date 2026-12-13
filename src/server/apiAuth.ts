@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authStore, type ServerSessionRecord } from './authStore';
 import type { ArotAccount, ArotUserPublic, ModuleId, PermissionAction } from '../types/auth';
+import type { JsonRecord } from '../lib/jsonRecord';
 
 export interface AuthContext {
   session: ServerSessionRecord;
@@ -22,11 +23,11 @@ export const ALLOWED_MODULES: ModuleId[] = [
   'restore',
 ];
 
-export async function readJsonBody(req: Request): Promise<Record<string, any>> {
+export async function readJsonBody(req: Request): Promise<JsonRecord> {
   try {
     const parsed = await req.json();
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, any>;
+      return parsed as JsonRecord;
     }
     return {};
   } catch {

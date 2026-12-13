@@ -25,11 +25,10 @@ import {
   type StaffScopeConfig,
   createDefaultModeratorPermissionMatrix,
   createDefaultStaffPermissionMatrix,
-  createEmptyPermissionMatrix,
   createFullPermissionMatrix,
-  normalizePermissionMatrix,
   sanitizeRolePermissionMatrix,
 } from '../types/auth';
+import type { JsonRecord } from '../lib/jsonRecord';
 
 export interface StoredUserRecord extends ArotUserPublic {
   passwordHash: string;
@@ -757,7 +756,7 @@ export class AuthStore {
     return { ok: true, session, user: userPub, arot, inspectedArot };
   }
 
-  public logout(sessionId: string, actor: ArotUserPublic): void {
+  public logout(sessionId: string, _actor: ArotUserPublic): void {
     if (this.registry.sessions[sessionId]) {
       delete this.registry.sessions[sessionId];
     }
@@ -1049,7 +1048,7 @@ export class AuthStore {
     return { ok: true, inspectionReadOnly: sess.inspectionReadOnly };
   }
 
-  public exitArotInspection(sessionId: string, actor: ArotUserPublic): { ok: boolean } {
+  public exitArotInspection(sessionId: string, _actor: ArotUserPublic): { ok: boolean } {
     const sess = this.registry.sessions[sessionId];
     const prevArotId = sess?.inspectedArotId || null;
     if (sess) {
@@ -1234,9 +1233,9 @@ export class AuthStore {
   }
 
   public recordUnauthorizedAttempt(
-    actor: ArotUserPublic,
-    targetArotId: string | null,
-    reason: string
+    _actor: ArotUserPublic,
+    _targetArotId: string | null,
+    _reason: string
   ): void {
     this.persistRegistry();
   }
@@ -1353,8 +1352,8 @@ export class AuthStore {
 
   public canUserAccessOwnedRecord(
     user: ArotUserPublic,
-    record: Record<string, any> | null | undefined,
-    parentRecord?: Record<string, any> | null
+    record: JsonRecord | null | undefined,
+    parentRecord?: JsonRecord | null
   ): boolean {
     if (user.role === 'platform_super_admin' || user.role === 'arot_admin') {
       return true;
@@ -1403,17 +1402,17 @@ export class AuthStore {
     return user.role === 'staff' || (user.role === 'moderator' && !user.staffScope?.canViewAllStaff);
   }
 
-  private findStoredRecordById(bundle: Record<string, unknown>, kachiId: string): Record<string, any> | null {
+  private findStoredRecordById(bundle: Record<string, unknown>, kachiId: string): JsonRecord | null {
     const searchKeys = ['chalan', 'kachi', 'toka', 'kotiyan'];
     for (const key of searchKeys) {
       const val = bundle[key];
       if (Array.isArray(val)) {
         const hit = val.find((item) => item && typeof item === 'object' && (item.kachiId === kachiId || item.id === kachiId));
-        if (hit) return hit as Record<string, any>;
+        if (hit) return hit as JsonRecord;
       } else if (val && typeof val === 'object') {
-        const obj = val as Record<string, any>;
+        const obj = val as JsonRecord;
         if (Array.isArray(obj.records)) {
-          const hit = obj.records.find((item: any) => item && typeof item === 'object' && (item.kachiId === kachiId || item.id === kachiId));
+          const hit = obj.records.find((item: JsonRecord) => item && typeof item === 'object' && (item.kachiId === kachiId || item.id === kachiId));
           if (hit) return hit;
         }
         if (obj[kachiId] && typeof obj[kachiId] === 'object') {
@@ -1435,17 +1434,17 @@ export class AuthStore {
     return isNaN(num) ? 0 : num;
   }
 
-  private extractKachiItemsFromBundle(bundle: Record<string, unknown>): Record<string, any>[] {
+  private extractKachiItemsFromBundle(bundle: Record<string, unknown>): JsonRecord[] {
     const rawSources = [bundle.kachi, bundle.toka];
-    const items: Record<string, any>[] = [];
+    const items: JsonRecord[] = [];
     for (const src of rawSources) {
       if (!src) continue;
       if (Array.isArray(src)) {
         for (const item of src) {
-          if (item && typeof item === 'object') items.push(item as Record<string, any>);
+          if (item && typeof item === 'object') items.push(item as JsonRecord);
         }
       } else if (typeof src === 'object') {
-        const obj = src as Record<string, any>;
+        const obj = src as JsonRecord;
         if (Array.isArray(obj.records)) {
           for (const item of obj.records) {
             if (item && typeof item === 'object') items.push(item);
@@ -1458,7 +1457,7 @@ export class AuthStore {
           items.push(obj);
         } else {
           for (const v of Object.values(obj)) {
-            if (v && typeof v === 'object') items.push(v as Record<string, any>);
+            if (v && typeof v === 'object') items.push(v as JsonRecord);
           }
         }
       }
@@ -1498,7 +1497,7 @@ export class AuthStore {
       if (!kId || seenKachiIds.has(kId)) continue;
       if (kachi.arotId && kachi.arotId !== arotId) continue;
 
-      const rows: Record<string, any>[] = Array.isArray(kachi.rows) ? kachi.rows : [];
+      const rows: JsonRecord[] = Array.isArray(kachi.rows) ? kachi.rows : [];
       const directlyOwnsKachi = !isRestricted || this.canUserAccessOwnedRecord(user, kachi);
       const hasAnyOwnedRow =
         !isRestricted || rows.some((r) => r && !r.isVoided && this.canUserAccessOwnedRecord(user, r, kachi));
@@ -1593,7 +1592,7 @@ export class AuthStore {
         };
       }
       if (!targetRec && rawData && typeof rawData === 'object' && !Array.isArray(rawData)) {
-        const obj = rawData as Record<string, any>;
+        const obj = rawData as JsonRecord;
         if (obj[requestedKachiId] && !this.canUserAccessOwnedRecord(user, obj[requestedKachiId])) {
           return {
             ok: false,
@@ -1606,11 +1605,11 @@ export class AuthStore {
 
     if (!rawData) return { ok: true, data: null };
 
-    const filterKachiRecordForUser = (item: Record<string, any>): Record<string, any> | null => {
+    const filterKachiRecordForUser = (item: JsonRecord): JsonRecord | null => {
       const ownsKachi = this.canUserAccessOwnedRecord(user, item);
       if (Array.isArray(item.rows)) {
         const accessibleRows = item.rows.filter(
-          (r: any) => r && typeof r === 'object' && this.canUserAccessOwnedRecord(user, r, item)
+          (r: JsonRecord) => r && typeof r === 'object' && this.canUserAccessOwnedRecord(user, r, item)
         );
         if (!ownsKachi && accessibleRows.length === 0) return null;
         return { ...item, rows: accessibleRows };
@@ -1622,20 +1621,20 @@ export class AuthStore {
       return {
         ok: true,
         data: rawData
-          .map((item) => (item && typeof item === 'object' ? filterKachiRecordForUser(item as Record<string, any>) : null))
+          .map((item) => (item && typeof item === 'object' ? filterKachiRecordForUser(item as JsonRecord) : null))
           .filter(Boolean),
       };
     }
 
     if (typeof rawData === 'object') {
-      const obj = rawData as Record<string, any>;
+      const obj = rawData as JsonRecord;
       if (Array.isArray(obj.records)) {
         return {
           ok: true,
           data: {
             ...obj,
             records: obj.records
-              .map((item: any) => (item && typeof item === 'object' ? filterKachiRecordForUser(item) : null))
+              .map((item: JsonRecord) => (item && typeof item === 'object' ? filterKachiRecordForUser(item) : null))
               .filter(Boolean),
           },
         };
@@ -1653,7 +1652,7 @@ export class AuthStore {
       // Record map keyed by kachiId
       const filteredObj: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(obj)) {
-        if (v && typeof v === 'object' && this.canUserAccessOwnedRecord(user, v as Record<string, any>)) {
+        if (v && typeof v === 'object' && this.canUserAccessOwnedRecord(user, v as JsonRecord)) {
           filteredObj[k] = v;
         }
       }
@@ -1668,7 +1667,7 @@ export class AuthStore {
     moduleId: ModuleId,
     user: ArotUserPublic,
     isReadOnlyInspection: boolean,
-    body: Record<string, any>
+    body: JsonRecord
   ): { ok: boolean; status?: number; error?: string } {
     const payload = body?.payload ?? null;
     const isKotiyanToBakiAttempt =
@@ -1716,7 +1715,7 @@ export class AuthStore {
         }
       }
 
-      const itemsToCheck: any[] = Array.isArray(payload)
+      const itemsToCheck: JsonRecord[] = Array.isArray(payload)
         ? payload
         : payload && typeof payload === 'object' && Array.isArray(payload.records)
           ? payload.records

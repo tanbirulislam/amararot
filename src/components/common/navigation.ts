@@ -342,7 +342,7 @@ export function applyAuthUIState(): void {
  * Switch views: Super Admin, Dashboard, Toka, Customer, Kotiyan, Chalan, Dag Somosti, Baki, Cash, Restore, Users
  */
 export function switchView(viewName: ViewType, optKachiId?: string): void {
-  const globalWin = window as any;
+  const globalWin = window;
   const isAuth = authService.isAuthenticated();
   const prevView = storageService.getCurrentView();
 
@@ -511,7 +511,7 @@ export function switchView(viewName: ViewType, optKachiId?: string): void {
  */
 export function handleRoleChange(newRole: UserRole): void {
   if (authService.isAuthenticated()) {
-    const globalWin = window as any;
+    const globalWin = window;
     if (typeof globalWin?.showToast === 'function') {
       globalWin.showToast('লগইন করা অবস্থায় ভূমিকা পরিবর্তন করা যায় না।', 'warning');
     }
@@ -531,7 +531,7 @@ export function handleRoleChange(newRole: UserRole): void {
   const currentView = storageService.getCurrentView();
   // If on kotiyan, dashboard or restore view and switched to employee without access, return to toka view
   if ((currentView === 'kotiyan' || currentView === 'dashboard' || currentView === 'restore') && newRole === 'employee') {
-    const globalWin = window as any;
+    const globalWin = window;
     if (typeof globalWin?.showToast === 'function') {
       globalWin.showToast('স্টাফ মোডে লাইভ ড্যাশবোর্ড, খতিয়ান বা মুছে ফেলা হিসাব প্রযোজ্য নয়। দৈনিক টোকায় স্থানান্তর করা হচ্ছে।', 'warning');
     }

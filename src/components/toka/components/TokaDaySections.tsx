@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import { ChartColumn, ClipboardList, FileText } from 'lucide-react';
 import { callGlobal } from '../../../lib/globalActions';
 import { Button } from '../../ui/button';
@@ -10,7 +11,9 @@ import { TokaDateDashboard } from './TokaDateDashboard';
 export function TokaDaySections() {
   return (
     <>
-    <TokaDateDashboard />
+      <Suspense fallback={null}>
+        <TokaDateDashboard />
+      </Suspense>
 
     <section className="end-of-day-section py-5 px-5.5 bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-lg mb-7 [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] print:hidden!" id="end-of-day-actions">
       <div className="eod-header mb-4">

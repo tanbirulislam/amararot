@@ -193,7 +193,6 @@ import {
   finalizeKotiyan,
   renderKotiyanView,
   handleKotiyanPrint,
-  printKotiyan,
   handlePaikarTotalSummaryPrint,
   selectKotiyanPaperSize,
   triggerKotiyanPrintWithSize,
@@ -305,7 +304,6 @@ import {
   handleToggleChalanSameDagMark,
   handleChalanSameDagDblClick,
   handleChalanPrint,
-  printChalan,
   renderChalanPrintCopies,
   loadMoreChalanHubRows,
   flushPendingChalanPrintRender
@@ -383,6 +381,8 @@ import {
   confirmGenerateMultiKachiKotiyan,
   loadMoreDashboardKachis
 } from './components/dashboard/adminDashboardManager';
+import type { ViewType } from './types/index';
+import type { ModuleId } from './types/auth';
 
 let __tokaHisabBootPromise: Promise<void> | null = null;
 
@@ -945,11 +945,11 @@ export async function startTokaHisabApp(): Promise<void> {
           'users',
         ].includes(hash)
       ) {
-        targetView = hash as any;
+        targetView = hash as ViewType;
         hasExplicitHash = true;
       }
     }
-    const queued = (globalWindow.__queuedSwitchView as { viewName?: any; optKachiId?: string } | null) || null;
+    const queued = (globalWindow.__queuedSwitchView as { viewName?: ViewType; optKachiId?: string } | null) || null;
     globalWindow.__queuedSwitchView = null;
     if (queued && queued.viewName) {
       targetView = queued.viewName;
@@ -963,10 +963,10 @@ export async function startTokaHisabApp(): Promise<void> {
             const currentSessScope = `${authService.getActiveArotId() || 'default'}|${authService.getCurrentUser()?.userId || 'anon'}`;
             const validViews = ['dashboard', 'toka', 'customer', 'kotiyan', 'chalan', 'dag_somosti', 'baki', 'cash', 'restore', 'users'];
             if (parsed && parsed.scopeKey === currentSessScope && parsed.viewName && validViews.includes(parsed.viewName)) {
-              const v = parsed.viewName as any;
+              const v = parsed.viewName as ViewType;
               if (v === 'users') {
                 if (authService.canManageUsers()) targetView = v;
-              } else if (!authService.isAuthenticated() || authService.canViewModule(v)) {
+              } else if (!authService.isAuthenticated() || authService.canViewModule(v as ModuleId)) {
                 targetView = v;
               }
             }

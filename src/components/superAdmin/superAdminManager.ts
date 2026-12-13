@@ -198,7 +198,7 @@ export async function confirmCreateArot(): Promise<void> {
   }
 
   closeCreateArotModal();
-  const win = window as any;
+  const win = window;
   if (typeof win?.showToast === 'function') {
     win.showToast(`নতুন আড়ত "${name}" এবং আড়ত অ্যাডমিন তৈরি হয়েছে।`, 'success');
   }
@@ -316,7 +316,7 @@ export async function confirmEditArot(): Promise<void> {
   }
 
   closeEditArotModal();
-  const win = window as any;
+  const win = window;
   if (typeof win?.showToast === 'function') {
     win.showToast('আড়ত ও অ্যাডমিন তথ্য হালনাগাদ হয়েছে।', 'success');
   }
@@ -329,7 +329,7 @@ export async function confirmEditArot(): Promise<void> {
 
 export async function toggleArotStatusConfirm(arotId: string, status: 'active' | 'inactive'): Promise<void> {
   const res = await authService.updateArotStatus(arotId, status);
-  const win = window as any;
+  const win = window;
   if (!res.ok) {
     if (typeof win?.showToast === 'function') {
       win.showToast(res.error || 'অবস্থা পরিবর্তন করা যায়নি।', 'error');
@@ -347,7 +347,7 @@ export async function toggleArotStatusConfirm(arotId: string, status: 'active' |
 
 export async function enterArotInspectionView(arotId: string): Promise<void> {
   const res = await authService.enterArotInspection(arotId);
-  const win = window as any;
+  const win = window;
   if (!res.ok) {
     if (typeof win?.showToast === 'function') {
       win.showToast(res.error || 'আড়তে প্রবেশ করা যায়নি।', 'error');
@@ -370,7 +370,7 @@ export async function toggleSuperAdminEditMode(readOnly: boolean): Promise<void>
   const activeArot = authService.getActiveArot();
   if (!activeArot) return;
   const res = await authService.setInspectionMode(activeArot.arotId, readOnly);
-  const win = window as any;
+  const win = window;
   if (!res.ok) {
     if (typeof win?.showToast === 'function') {
       win.showToast(res.error || 'মোড পরিবর্তন করা যায়নি।', 'error');

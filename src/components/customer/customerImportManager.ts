@@ -17,7 +17,6 @@ import { invalidateView } from '@/src/lib/viewStore';
 import { storageService } from '../../services/storage/storageService';
 import {
   bengaliToEnglishDigits,
-  englishToBengaliDigits,
   getFormattedToday
 } from '../../utils/bengali';
 import { formatCustomerCode, generateCustomerCode } from '../../utils/calculations';
@@ -344,7 +343,6 @@ function parseTabularDataRows(grid: string[][]): void {
   const { codeIdx, nameIdx, addressIdx, mobileIdx, isHeaderRow } = detectHeaderIndexes(grid[0]);
   const dataRows = isHeaderRow ? grid.slice(1) : grid;
 
-  const existingCustomers = storageService.getCustomers();
   const seenCodesInFile = new Set<string>();
 
   const results: ParsedCustomerImportRow[] = [];

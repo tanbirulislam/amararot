@@ -239,7 +239,6 @@ class SaveStatusService {
     if (typeof document === 'undefined') return;
 
     // 1. Update Header Container
-    const container = document.getElementById('header-save-status-area');
     const localBadge = document.getElementById('status-local-badge');
     const localIcon = document.getElementById('status-local-icon');
     const localText = document.getElementById('status-local-text');

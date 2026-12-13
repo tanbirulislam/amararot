@@ -210,7 +210,7 @@ export async function saveSelectedUserPermissions(): Promise<void> {
     staffScope: workingStaffScope,
   });
 
-  const win = window as any;
+  const win = window;
   if (!res.ok) {
     if (typeof win?.showToast === 'function') {
       win.showToast(res.error || 'অনুমতি সংরক্ষণ করা যায়নি।', 'error');
@@ -226,7 +226,7 @@ export async function saveSelectedUserPermissions(): Promise<void> {
 export async function toggleUserStatus(userId: string, status: 'active' | 'inactive'): Promise<void> {
   const arotId = authService.getActiveArotId();
   const res = await authService.updateArotUser(arotId, userId, { status });
-  const win = window as any;
+  const win = window;
   if (!res.ok) {
     if (typeof win?.showToast === 'function') {
       win.showToast(res.error || 'অবস্থা পরিবর্তন করা যায়নি।', 'error');
@@ -341,7 +341,7 @@ export async function confirmSaveArotUserModal(): Promise<void> {
   }
 
   const arotId = authService.getActiveArotId();
-  const win = window as any;
+  const win = window;
 
   if (userModalMode === 'create') {
     if (!username || password.length < 6) {

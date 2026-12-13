@@ -531,7 +531,7 @@ export function clearKotiyanKachiFilter(): void {
 export function clearKotiyanKachiFilterAndRender(): void {
   clearKotiyanKachiFilter();
   renderKotiyanView();
-  const globalWin = window as any;
+  const globalWin = window;
   if (typeof globalWin?.showToast === 'function') {
     globalWin.showToast('নির্বাচিত তারিখের সকল কাঁচি সমন্বিত খতিয়ান প্রদর্শিত হচ্ছে', 'info');
   }
@@ -2544,7 +2544,7 @@ function renderKotiyanPrintRowsHtml(transactions: KotiyanTransaction[]): string 
     .join('');
 }
 
-function renderKotiyanPrintTable(transactions: KotiyanTransaction[], startSerial: number = 1): string {
+function renderKotiyanPrintTable(transactions: KotiyanTransaction[]): string {
   return `
     <table class="kotiyan-table print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:w-full! print:[#view-kotiyan.active_&]:border-collapse! print:[#view-kotiyan.active_&]:[border-spacing:0]! print:[#view-kotiyan.active_&]:table-fixed! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:w-full! print:[body.is-printing-kotiyan_&]:border-collapse! print:[body.is-printing-kotiyan_&]:[border-spacing:0]! print:[body.is-printing-kotiyan_&]:table-fixed! print:[#view-kotiyan.active_&_th]:py-[3.5px]! print:[#view-kotiyan.active_&_th]:px-0.75! print:[#view-kotiyan.active_&_th]:text-[13px]! print:[#view-kotiyan.active_&_th]:font-bold! print:[#view-kotiyan.active_&_th]:text-[#14532d]! print:[#view-kotiyan.active_&_th]:leading-[1.2]! print:[#view-kotiyan.active_&_th]:whitespace-nowrap! print:[#view-kotiyan.active_&_th]:overflow-hidden! print:[body.is-printing-kotiyan_&_th]:py-[3.5px]! print:[body.is-printing-kotiyan_&_th]:px-0.75! print:[body.is-printing-kotiyan_&_th]:text-[13px]! print:[body.is-printing-kotiyan_&_th]:font-bold! print:[body.is-printing-kotiyan_&_th]:text-[#14532d]! print:[body.is-printing-kotiyan_&_th]:leading-[1.2]! print:[body.is-printing-kotiyan_&_th]:whitespace-nowrap! print:[body.is-printing-kotiyan_&_th]:overflow-hidden! print:[#view-kotiyan.active_&&_td]:p-0.75! print:[#view-kotiyan.active_&&_td]:text-[13.5px]! print:[#view-kotiyan.active_&&_td]:leading-[1.22]! print:[#view-kotiyan.active_&&_td]:whitespace-nowrap! print:[#view-kotiyan.active_&&_td]:overflow-hidden! print:[body.is-printing-kotiyan_&&_td]:p-0.75! print:[body.is-printing-kotiyan_&&_td]:text-[13.5px]! print:[body.is-printing-kotiyan_&&_td]:leading-[1.22]! print:[body.is-printing-kotiyan_&&_td]:whitespace-nowrap! print:[body.is-printing-kotiyan_&&_td]:overflow-hidden! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&_th]:py-0.75! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&_th]:px-[2.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&_th]:text-[14px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&_th]:leading-[1.18]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&_th]:py-0.75! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&_th]:px-[2.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&_th]:text-[14px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&_th]:leading-[1.18]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&&_td]:py-[2.2px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&&_td]:px-[2.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&&_td]:text-[14.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&&_td]:leading-[1.16]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&&_td]:py-[2.2px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&&_td]:px-[2.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&&_td]:text-[14.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&&_td]:leading-[1.16]!">
       <thead>
@@ -2574,7 +2574,7 @@ export interface KotiyanPrintCardItem {
 }
 
 export function renderKotiyanCardHtml(card: KotiyanPrintCardItem): string {
-  const tableHtml = renderKotiyanPrintTable(card.transactions, card.startSerial);
+  const tableHtml = renderKotiyanPrintTable(card.transactions);
   let footerHtml = '';
   if (card.hasSubtotal && card.totalAmount !== undefined) {
     footerHtml = `
@@ -2608,7 +2608,7 @@ export function buildSingleKotiyanCardHtml(group: KotiyanCustomerGroup): string 
   return buildKotiyanCardsHtml(singleMap, 'A3');
 }
 
-export function renderKotiyanFinalSummaryHtml(grandTotal: number, isA3: boolean = true): string {
+export function renderKotiyanFinalSummaryHtml(grandTotal: number, _isA3: boolean = true): string {
   return `
     <div class="kotiyan-final-summary-wrap print:[#view-kotiyan.active_&]:mt-[2mm]! print:[#view-kotiyan.active_&]:w-full! print:[#view-kotiyan.active_&]:[page-break-inside:avoid]! print:[#view-kotiyan.active_&]:break-inside-avoid! print:[#view-kotiyan.active_&]:box-border! print:[#view-kotiyan.active_&]:pt-[1.5mm]! print:[#view-kotiyan.active_&]:block! print:[body.is-printing-kotiyan_&]:mt-[2mm]! print:[body.is-printing-kotiyan_&]:w-full! print:[body.is-printing-kotiyan_&]:[page-break-inside:avoid]! print:[body.is-printing-kotiyan_&]:break-inside-avoid! print:[body.is-printing-kotiyan_&]:box-border! print:[body.is-printing-kotiyan_&]:pt-[1.5mm]! print:[body.is-printing-kotiyan_&]:block!">
       <div class="kotiyan-grand-total-card print:[#view-kotiyan.active_&]:py-2! print:[#view-kotiyan.active_&]:px-4.5! print:[#view-kotiyan.active_&]:[border:2px_solid_#14532d]! print:[#view-kotiyan.active_&&]:rounded-sm! print:[#view-kotiyan.active_&]:bg-[#14532d]! print:[#view-kotiyan.active_&]:text-[#ffffff]! print:[#view-kotiyan.active_&]:mt-1.5! print:[#view-kotiyan.active_&]:mb-1.25! print:[#view-kotiyan.active_&]:[page-break-inside:avoid]! print:[#view-kotiyan.active_&]:break-inside-avoid! print:[#view-kotiyan.active_&]:[-webkit-print-color-adjust:exact]! print:[#view-kotiyan.active_&]:[print-color-adjust:exact]! print:[#view-kotiyan.active_&]:box-border! print:[body.is-printing-kotiyan_&]:py-2! print:[body.is-printing-kotiyan_&]:px-4.5! print:[body.is-printing-kotiyan_&]:[border:2px_solid_#14532d]! print:[body.is-printing-kotiyan_&&]:rounded-sm! print:[body.is-printing-kotiyan_&]:bg-[#14532d]! print:[body.is-printing-kotiyan_&]:text-[#ffffff]! print:[body.is-printing-kotiyan_&]:mt-1.5! print:[body.is-printing-kotiyan_&]:mb-1.25! print:[body.is-printing-kotiyan_&]:[page-break-inside:avoid]! print:[body.is-printing-kotiyan_&]:break-inside-avoid! print:[body.is-printing-kotiyan_&]:[-webkit-print-color-adjust:exact]! print:[body.is-printing-kotiyan_&]:[print-color-adjust:exact]! print:[body.is-printing-kotiyan_&]:box-border!">

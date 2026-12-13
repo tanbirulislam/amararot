@@ -209,7 +209,7 @@ export function getSafeStorage(): Storage | null {
     if (typeof localStorage !== 'undefined') {
       return localStorage;
     }
-  } catch (e) {
+  } catch {
     return null;
   }
   return null;
@@ -5374,7 +5374,7 @@ export class StorageService {
         try {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {}
+        } catch {}
       }
     }
     if (!this.activeArotId || this.activeArotId === 'arot_1') {
