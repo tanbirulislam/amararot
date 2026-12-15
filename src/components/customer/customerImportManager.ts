@@ -251,10 +251,26 @@ function parseDelimitedText(rawText: string): void {
       return splitCsvLine(line);
     }
     // Split by 2 or more spaces
-    return line.split(/\s{2,}/).map((t) => t.trim());
+    const cells = line.split(/\s{2,}/).map((t) => t.trim());
+    if (cells.length > 1) return cells;
+    return splitSingleSpaceLine(line);
   });
 
   parseTabularDataRows(rawGrid);
+}
+
+/**
+ * Single-space separated line (common when copying from a web page or tablet):
+ * leading code token, trailing mobile token, rest is the name.
+ */
+function splitSingleSpaceLine(line: string): string[] {
+  const tokens = line.split(/\s+/).filter(Boolean);
+  let code = '';
+  let mobile = '';
+  if (tokens.length > 1 && isProbableCustomerCode(tokens[0])) code = tokens.shift() as string;
+  if (tokens.length > 1 && isProbableMobile(tokens[tokens.length - 1])) mobile = tokens.pop() as string;
+  if (!code && !mobile) return [line];
+  return [code, tokens.join(' '), '', mobile];
 }
 
 /**
@@ -549,7 +565,7 @@ export function renderCustomerPreviewTable(): void {
   const { counts } = getCustomerImportPreviewModel();
   const canConfirm = counts.new > 0 || (existingHandlingMode === 'update' && counts.existing > 0);
   if (confirmBtn) {
-    confirmBtn.disabled = !canConfirm;
+    confirmBtn.style.opacity = canConfirm ? '1' : '0.6';
   }
 }
 
@@ -614,15 +630,24 @@ function hideCustomerPreviewTable(): void {
   const previewSection = document.getElementById('cust-import-preview-section');
   if (previewSection) previewSection.style.display = 'none';
   const confirmBtn = document.getElementById('btn-confirm-cust-import') as HTMLButtonElement | null;
-  if (confirmBtn) confirmBtn.disabled = true;
+  if (confirmBtn) confirmBtn.style.opacity = '1';
 }
 
 /**
  * Confirm and Save Imported Customers
  */
 export function confirmSaveCustomerImport(): void {
+  // Auto-run preview if the user pressed save directly after pasting
+  if (parsedCustomerRows.length === 0 && activeInputTab === 'paste') {
+    parseAndValidatePastedCustomerText();
+  }
   if (parsedCustomerRows.length === 0) {
     showToast('ইমপোর্ট করার মতো কোনো ডেটা নেই', 'warning');
+    return;
+  }
+  const { counts } = getCustomerImportPreviewModel();
+  if (counts.new === 0 && !(existingHandlingMode === 'update' && counts.existing > 0)) {
+    showToast('নতুন কোনো পাইকার নেই — সব পাইকার আগে থেকেই আছে বা তথ্য অসম্পূর্ণ', 'warning');
     return;
   }
 

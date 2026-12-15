@@ -2033,6 +2033,8 @@ function buildCopyVariantScopedCss(sel: string, v: ChalanCopyVariantStyle, imp: 
     }
     ${sel} .chalan-identity-box {
       padding: ${v.identityPadding}${imp};
+      padding-top: 3px${imp};
+      line-height: 1.45${imp};
     }
     ${sel} .chalan-identity-box.chalan-owner {
       font-size: ${v.ownerSize}${imp};
@@ -2530,12 +2532,12 @@ export function buildSingleCopyHtml(
               ${PAN_LEAF_HEADER_LOGO_SVG}
             </div>
             ${rawOwnerName ? `<div class="chalan-identity-wrap print:my-px! print:mx-auto! print:text-center! print:w-full!">
-              <span class="chalan-identity-box chalan-owner print:py-[1.2px]! print:px-2.25! print:my-0! print:mx-auto! print:inline-block! print:w-fit! print:max-w-full! print:rounded-[3px]! print:bg-[#15803d]! print:text-[#ffffff]! print:text-center! print:leading-[1.18]! print:font-extrabold! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! print:[&.chalan-owner]:text-[13.2px]! print:[&.chalan-owner]:font-extrabold! print:[&.chalan-owner]:text-[#ffffff]! print:[&.chalan-owner]:whitespace-nowrap! print:[&&.chalan-founder]:text-[12.8px]! print:[&&.chalan-founder]:font-extrabold! print:[&&.chalan-founder]:text-[#ffffff]! print:[&&.chalan-founder]:whitespace-nowrap!">প্রোঃ ${escapeHtml(rawOwnerName)}</span>
+              <span class="chalan-identity-box chalan-owner print:pt-[3px]! print:pb-[1.2px]! print:px-2.25! print:my-0! print:mx-auto! print:inline-block! print:w-fit! print:max-w-full! print:rounded-[3px]! print:bg-[#15803d]! print:text-[#ffffff]! print:text-center! print:leading-[1.45]! print:font-extrabold! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! print:[&.chalan-owner]:text-[13.2px]! print:[&.chalan-owner]:font-extrabold! print:[&.chalan-owner]:text-[#ffffff]! print:[&.chalan-owner]:whitespace-nowrap! print:[&&.chalan-founder]:text-[12.8px]! print:[&&.chalan-founder]:font-extrabold! print:[&&.chalan-founder]:text-[#ffffff]! print:[&&.chalan-founder]:whitespace-nowrap!">প্রোঃ ${escapeHtml(rawOwnerName)}</span>
             </div>` : ''}
             ${markaText ? `<div class="chalan-header-line chalan-marka print:[#view-chalan.active_&]:text-[12.8px]! print:[#view-chalan.active_&]:font-extrabold! print:[#view-chalan.active_&]:text-[#166534]!">মার্কা - ${escapeHtml(markaText)}</div>` : ''}
             ${cleanAddressText ? `<div class="chalan-header-line chalan-address print:[#view-chalan.active_&]:p-0! print:[#view-chalan.active_&]:text-[9.6px]! print:[#view-chalan.active_&]:font-bold! print:[#view-chalan.active_&]:text-[#1e293b]! print:[#view-chalan.active_&]:whitespace-nowrap! print:[#view-chalan.active_&]:overflow-visible! print:[#view-chalan.active_&]:text-clip! print:[#view-chalan.active_&]:tracking-tight! print:[#view-chalan.active_&]:leading-[1.2]! print:[#view-chalan.active_.copy-supplier_&]:text-[11.2px]! print:[body.is-printing-chalan_.copy-supplier_&]:text-[11.2px]! print:[#view-chalan.active_.copy-shop_&&]:text-[7.8px]! print:[body.is-printing-chalan_.copy-shop_&&]:text-[7.8px]!">ঠিকানা - ${escapeHtml(cleanAddressText)}</div>` : ''}
             ${rawFounderText ? `<div class="chalan-identity-wrap print:my-px! print:mx-auto! print:text-center! print:w-full!">
-              <span class="chalan-identity-box chalan-founder print:py-[1.2px]! print:px-2.25! print:my-0! print:mx-auto! print:inline-block! print:w-fit! print:max-w-full! print:rounded-[3px]! print:bg-[#15803d]! print:text-[#ffffff]! print:text-center! print:leading-[1.18]! print:font-extrabold! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! print:[&.chalan-owner]:text-[13.2px]! print:[&.chalan-owner]:font-extrabold! print:[&.chalan-owner]:text-[#ffffff]! print:[&.chalan-owner]:whitespace-nowrap! print:[&&.chalan-founder]:text-[12.8px]! print:[&&.chalan-founder]:font-extrabold! print:[&&.chalan-founder]:text-[#ffffff]! print:[&&.chalan-founder]:whitespace-nowrap!">প্রতিষ্ঠাতা: ${escapeHtml(rawFounderText)}</span>
+              <span class="chalan-identity-box chalan-founder print:pt-[3px]! print:pb-[1.2px]! print:px-2.25! print:my-0! print:mx-auto! print:inline-block! print:w-fit! print:max-w-full! print:rounded-[3px]! print:bg-[#15803d]! print:text-[#ffffff]! print:text-center! print:leading-[1.45]! print:font-extrabold! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! print:[&.chalan-owner]:text-[13.2px]! print:[&.chalan-owner]:font-extrabold! print:[&.chalan-owner]:text-[#ffffff]! print:[&.chalan-owner]:whitespace-nowrap! print:[&&.chalan-founder]:text-[12.8px]! print:[&&.chalan-founder]:font-extrabold! print:[&&.chalan-founder]:text-[#ffffff]! print:[&&.chalan-founder]:whitespace-nowrap!">প্রতিষ্ঠাতা: ${escapeHtml(rawFounderText)}</span>
             </div>` : ''}
             ${mobileText ? `<div class="chalan-header-line chalan-mobile print:[#view-chalan.active_&]:text-[13px]! print:[#view-chalan.active_&]:font-extrabold! print:[#view-chalan.active_&]:text-[#14532d]! print:[#view-chalan.active_&]:whitespace-nowrap!">মোবাইল: ${escapeHtml(toBengaliNumber(mobileText))}</div>` : ''}
             <div class="chalan-info-meta-row print:py-[0.5px]! print:px-0.75! print:flex! print:justify-between! print:items-center! print:text-[12.2px]! print:font-extrabold! print:text-[#14532d]! print:mb-[1.5px]!">
@@ -2874,12 +2876,12 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
       width: fit-content;
       max-width: 100%;
       margin: 0 auto;
-      padding: 1.2px 9px;
+      padding: 3px 9px 1.2px 9px;
       border-radius: 3px;
       background: #15803d !important;
       color: #ffffff !important;
       text-align: center;
-      line-height: 1.18;
+      line-height: 1.45;
       font-weight: 800;
       box-shadow: 0 1px 2px rgba(21, 128, 61, 0.15);
       -webkit-print-color-adjust: exact !important;
