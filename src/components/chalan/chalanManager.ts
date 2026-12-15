@@ -2854,7 +2854,7 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
       font-size: ${cfg.headerTitleSize};
       font-weight: 900;
       color: #14532d;
-      line-height: 1.12;
+      line-height: 1.3;
       text-align: center;
       letter-spacing: -0.04em;
       text-shadow: 0.35px 0 0 #14532d;
@@ -3795,6 +3795,9 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
         el.style.removeProperty('font-size');
         el.style.display = 'inline-block';
         el.style.overflow = 'hidden';
+        // overflow:hidden also clips vertically: give Bengali matras/descenders room
+        el.style.setProperty('line-height', '1.4', 'important');
+        el.style.setProperty('padding-top', '2px', 'important');
         var size = parseFloat(getComputedStyle(el).fontSize);
         while (el.scrollWidth > el.clientWidth + 0.5 && size > 10) {
           size -= 0.5;
@@ -3847,18 +3850,10 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
           }
           return lo;
         }
-        // Try the korton box beside the rows table and below it (table gets the full copy width);
-        // keep whichever layout lets the numbers grow bigger.
+        // Client's layout: the korton box always stays beside the rows table, never below it.
         var split = content.querySelector('.chalan-body-split');
-        if (split) split.classList.remove('is-stacked'); // fit runs again after fonts load: start side-by-side
-        var best = search(), stacked = false;
-        if (split && !isShopCopy) {
-          split.classList.add('is-stacked');
-          var zStacked = search();
-          if (zStacked > best) { best = zStacked; stacked = true; }
-          if (!stacked) split.classList.remove('is-stacked');
-        }
-        apply(best * 0.98);
+        if (split) split.classList.remove('is-stacked');
+        apply(search() * 0.98);
       });
       // Client's layout: the arot copy (right) is a smaller version, about three quarters of the sheet's height.
       document.querySelectorAll('.chalan-copy.copy-shop').forEach(function(copy) {

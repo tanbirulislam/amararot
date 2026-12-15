@@ -16,6 +16,12 @@ function printIntoIframe(iframe: HTMLIFrameElement, html: string, options: Print
       return;
     }
     // Give the iframe a real page-sized viewport so the fit-to-page scripts measure correctly.
+    // Park it fully off-screen: react-to-print only offsets it by -1000px, so a 1200x1700 frame
+    // would poke into the page and show as a white box (it is preserved after printing).
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-20000px';
+    iframe.style.top = '0';
+    iframe.style.pointerEvents = 'none';
     iframe.style.width = '1200px';
     iframe.style.height = '1700px';
 
