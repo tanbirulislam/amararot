@@ -515,7 +515,7 @@ export class StorageService {
     this.refreshKachiRevisionSnapshots();
     cloudStateSync.register({
       getSections: () => this.getCloudSections(),
-      applyChanges: (changes) => this.applyCloudChanges(changes),
+      applyChanges: (changes, onApplied) => this.applyCloudChanges(changes, onApplied),
     });
   }
 
@@ -1389,12 +1389,12 @@ export class StorageService {
     return next;
   }
 
-  public saveCustomers(): Promise<void> {
+  public saveCustomers(opts?: { quiet?: boolean }): Promise<void> {
     this.customerDataVersion += 1;
     this.overallDueSummaryCache = null;
     this.bumpDagSourceVersion();
     if (authService.isReadOnlyInspection()) return Promise.resolve();
-    saveStatusService.notifyLocalSaving();
+    saveStatusService.notifyLocalSaving(opts);
     const customersSnapshot: Customer[] = this.fastClone(this.customers);
     const seqSnapshot = this.nextCustomerCodeSeq;
     let localOk1 = false;
@@ -1637,12 +1637,12 @@ export class StorageService {
     }
   }
 
-  public saveDueLedgers(): Promise<void> {
+  public saveDueLedgers(opts?: { quiet?: boolean }): Promise<void> {
     this.dueDataVersion += 1;
     this.dueSummaryCache.clear();
     this.overallDueSummaryCache = null;
     if (authService.isReadOnlyInspection()) return Promise.resolve();
-    saveStatusService.notifyLocalSaving();
+    saveStatusService.notifyLocalSaving(opts);
     const snapshot = this.fastClone(this.dueLedgersMap);
     const localOk = this.tryMirrorToLocalStorage(this.scopedKey(DUE_LEDGERS_STORAGE_KEY), JSON.stringify(snapshot));
     return this.enqueueMetaWrite(
@@ -1652,9 +1652,9 @@ export class StorageService {
     );
   }
 
-  public saveKotiyanBakiPostings(): Promise<void> {
+  public saveKotiyanBakiPostings(opts?: { quiet?: boolean }): Promise<void> {
     if (authService.isReadOnlyInspection()) return Promise.resolve();
-    saveStatusService.notifyLocalSaving();
+    saveStatusService.notifyLocalSaving(opts);
     const snapshot = this.fastClone(this.kotiyanBakiPostings);
     const localOk = this.tryMirrorToLocalStorage(this.scopedKey(KOTIYAN_BAKI_POSTINGS_KEY), JSON.stringify(snapshot));
     return this.enqueueMetaWrite(
@@ -1664,10 +1664,10 @@ export class StorageService {
     );
   }
 
-  public saveCashReceipts(): Promise<void> {
+  public saveCashReceipts(opts?: { quiet?: boolean }): Promise<void> {
     this.cashDataVersion += 1;
     if (authService.isReadOnlyInspection()) return Promise.resolve();
-    saveStatusService.notifyLocalSaving();
+    saveStatusService.notifyLocalSaving(opts);
     const snapshot = this.fastClone(this.cashReceipts);
     const localOk = this.tryMirrorToLocalStorage(this.scopedKey(CASH_RECEIPTS_STORAGE_KEY), JSON.stringify(snapshot));
     return this.enqueueMetaWrite(
@@ -1677,10 +1677,10 @@ export class StorageService {
     );
   }
 
-  public saveCashExpenses(): Promise<void> {
+  public saveCashExpenses(opts?: { quiet?: boolean }): Promise<void> {
     this.cashDataVersion += 1;
     if (authService.isReadOnlyInspection()) return Promise.resolve();
-    saveStatusService.notifyLocalSaving();
+    saveStatusService.notifyLocalSaving(opts);
     const snapshot = this.fastClone(this.cashExpenses);
     const localOk = this.tryMirrorToLocalStorage(this.scopedKey(CASH_EXPENSES_STORAGE_KEY), JSON.stringify(snapshot));
     return this.enqueueMetaWrite(
@@ -1690,7 +1690,13 @@ export class StorageService {
     );
   }
 
-  private ensureConsistency(skipSave: boolean = false): void {
+  /**
+   * `fromRemote`: data just pulled from the cloud. Customer linking is skipped then: the device that
+   * made the change already linked it, and creating customers here would give every logged-in device
+   * its own duplicate customer (each pushed back to the server).
+   */
+  private ensureConsistency(skipSave: boolean = false, opts?: { fromRemote?: boolean }): void {
+    const linkCustomers = !opts?.fromRemote;
     let customerAdded = false;
     let kachiUpdated = false;
     const currentArotId = this.activeArotId || 'arot_1';
@@ -1762,7 +1768,7 @@ export class StorageService {
           kachiUpdated = true;
           thisKachiChanged = true;
         }
-        const trimmed = (row.customer || '').trim();
+        const trimmed = linkCustomers ? (row.customer || '').trim() : '';
         if (trimmed) {
           const existing = row.customerId ? this.findCustomerById(row.customerId) : undefined;
           if (!existing) {
@@ -3960,7 +3966,8 @@ export class StorageService {
    * without creating audit entries for them. Returns true if anything changed.
    */
   public async applyCloudChanges(
-    changes: Array<{ section: string; id: string; value: unknown }>
+    changes: Array<{ section: string; id: string; value: unknown }>,
+    onApplied?: () => void
   ): Promise<boolean> {
     if (changes.length === 0) return false;
     const touched = new Set<string>();
@@ -4047,28 +4054,35 @@ export class StorageService {
       }
     }
 
-    // Caches & versions (same as a workspace reload)
-    this.kachiDataVersion++;
-    this.customerDataVersion++;
-    this.dueDataVersion++;
-    this.cashDataVersion++;
-    this.chalanDataVersion++;
-    this.dagSourceVersion++;
+    // Caches & versions: bump only what changed, so screens that don't show this data are not re-rendered.
+    const has = (...sections: string[]) => sections.some((x) => touched.has(x));
+    const allMeta = touched.has('meta');
+    if (allMeta || has('kachis', 'kotiyanBakiPostings')) this.kachiDataVersion++;
+    if (allMeta || has('customers')) this.customerDataVersion++;
+    if (allMeta || has('dueLedgers', 'kotiyanBakiPostings')) this.dueDataVersion++;
+    if (allMeta || has('cashReceipts', 'cashExpenses')) this.cashDataVersion++;
+    if (allMeta || has('kachis', 'chalanDeductions', 'chalanSupplierInfo', 'chalanWorkingRows', 'chalanNumbers')) {
+      this.chalanDataVersion++;
+    }
+    if (allMeta || has('kachis', 'customers')) this.dagSourceVersion++;
     this.dueSummaryCache.clear();
     this.overallDueSummaryCache = null;
     this.summaryCache.clear();
     this.chalanRecordsCache.clear();
-    if (touched.has('kachis')) this.ensureConsistency(true);
+    if (touched.has('kachis')) this.ensureConsistency(true, { fromRemote: true });
     this.refreshKachiRevisionSnapshots();
     for (const { id } of deletedKachiIds) {
       this.dirtyKachiIds.delete(id);
       this.kachiRevisionSnapshots.delete(id);
     }
+    // Synchronously, before any await: lets the sync engine record the values as now applied.
+    onApplied?.();
 
     if (authService.isReadOnlyInspection()) return true;
 
-    // Persist locally (IndexedDB + LocalStorage mirror)
-    saveStatusService.notifyLocalSaving();
+    // Persist locally (IndexedDB + LocalStorage mirror). Quiet: this is not a new local edit.
+    const quiet = { quiet: true };
+    saveStatusService.notifyLocalSaving(quiet);
     try {
       if (changedKachiIds.size > 0) {
         await indexedDbService.saveKachisBatched(this.kachis.filter((k) => changedKachiIds.has(k.id)), 100);
@@ -4078,11 +4092,11 @@ export class StorageService {
         await indexedDbService.deleteKachiPermanently(d.id, d.rowIds);
       }
       if (touched.has('kachis')) this.tryMirrorKachisToLocalStorage();
-      if (touched.has('customers') || touched.has('meta')) await this.saveCustomers();
-      if (touched.has('dueLedgers')) await this.saveDueLedgers();
-      if (touched.has('cashReceipts')) await this.saveCashReceipts();
-      if (touched.has('cashExpenses')) await this.saveCashExpenses();
-      if (touched.has('kotiyanBakiPostings')) await this.saveKotiyanBakiPostings();
+      if (touched.has('customers') || touched.has('meta')) await this.saveCustomers(quiet);
+      if (touched.has('dueLedgers')) await this.saveDueLedgers(quiet);
+      if (touched.has('cashReceipts')) await this.saveCashReceipts(quiet);
+      if (touched.has('cashExpenses')) await this.saveCashExpenses(quiet);
+      if (touched.has('kotiyanBakiPostings')) await this.saveKotiyanBakiPostings(quiet);
       const chalanTouched = ['chalanDeductions', 'chalanSupplierInfo', 'chalanWorkingRows', 'chalanNumbers', 'meta'].some((s) =>
         touched.has(s)
       );

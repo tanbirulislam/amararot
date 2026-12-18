@@ -29,6 +29,8 @@ class SaveStatusService {
   private pendingQueueCount: number = 0;
 
   private activeSaveCount: number = 0;
+  /** A user-visible (non-quiet) save is in progress; only those flip the badge to "saved". */
+  private loudSaveActive: boolean = false;
   private hasPendingError: boolean = false;
   private minSavingTimer: ReturnType<typeof setTimeout> | null = null;
   private savingStartTime: number = 0;
@@ -105,8 +107,15 @@ class SaveStatusService {
    * Called immediately before a physical storage write begins.
    * Never displays success while this is active.
    */
-  public notifyLocalSaving(): void {
+  public notifyLocalSaving(opts?: { quiet?: boolean }): void {
+    if (opts?.quiet) {
+      // Writing data that just came from the cloud: keep the write accounted for, but don't
+      // start another cloud sync and don't flash the "saving…" badge on every remote change.
+      this.activeSaveCount++;
+      return;
+    }
     cloudStateSync.notifyLocalChange();
+    this.loudSaveActive = true;
     this.activeSaveCount++;
     this.savingStartTime = Date.now();
     this.hasPendingError = false;
@@ -152,6 +161,11 @@ class SaveStatusService {
         this.minSavingTimer = null;
         return;
       }
+      if (!this.loudSaveActive && this.localStatus === 'saved') {
+        this.minSavingTimer = null;
+        return;
+      }
+      this.loudSaveActive = false;
       this.localStatus = 'saved';
       this.localText = 'Local Save সফল হয়েছে ';
       this.localLastSavedTime = this.formatTime(new Date());
@@ -344,21 +358,20 @@ class SaveStatusService {
     const tokaText = document.getElementById('toka-autosave-text');
     const tokaIcon = document.getElementById('toka-autosave-icon');
     if (tokaInd && tokaText && tokaIcon) {
+      // Only touch the DOM when something actually changed (render() runs on every sync step).
       if (this.localStatus === 'saving') {
-        tokaInd.style.backgroundColor = '#fffbeb';
-        tokaInd.style.borderColor = '#fde68a';
-        tokaInd.style.color = '#b45309';
-        tokaText.textContent = 'সংরক্ষণ হচ্ছে...';
+        setIndicator(tokaInd, tokaText, '#fffbeb', '#fde68a', '#b45309', 'সংরক্ষণ হচ্ছে...');
       } else if (this.localStatus === 'error') {
-        tokaInd.style.backgroundColor = '#fef2f2';
-        tokaInd.style.borderColor = '#fca5a5';
-        tokaInd.style.color = '#b91c1c';
-        tokaText.textContent = this.localError ? `সেভ ব্যর্থ: ${this.localError}` : 'সংরক্ষণ ব্যর্থ! পুনরায় চেষ্টা করুন';
+        setIndicator(
+          tokaInd,
+          tokaText,
+          '#fef2f2',
+          '#fca5a5',
+          '#b91c1c',
+          this.localError ? `সেভ ব্যর্থ: ${this.localError}` : 'সংরক্ষণ ব্যর্থ! পুনরায় চেষ্টা করুন'
+        );
       } else {
-        tokaInd.style.backgroundColor = '#f0fdf4';
-        tokaInd.style.borderColor = '#86efac';
-        tokaInd.style.color = '#166534';
-        tokaText.textContent = 'অটো-সেভ সক্রিয় (Local Storage + IndexedDB)';
+        setIndicator(tokaInd, tokaText, '#f0fdf4', '#86efac', '#166534', 'অটো-সেভ সক্রিয় (Local Storage + IndexedDB)');
       }
     }
 
@@ -368,25 +381,31 @@ class SaveStatusService {
     const netText = document.getElementById('nav-network-text');
     if (netBadge && netDot && netText) {
       if (this.isOnline) {
-        netBadge.style.backgroundColor = '#f0fdf4';
-        netBadge.style.borderColor = '#86efac';
-        netBadge.style.color = '#166534';
-        netDot.style.backgroundColor = '#16a34a';
         const newTxt = this.pendingQueueCount > 0 ? `অনলাইন (${toBengaliNumber(this.pendingQueueCount)} অপেক্ষমাণ)` : 'অনলাইন';
-        if (netText.textContent !== newTxt) netText.textContent = newTxt;
+        setIndicator(netBadge, netText, '#f0fdf4', '#86efac', '#166534', newTxt);
+        setStyle(netDot, 'backgroundColor', '#16a34a');
       } else {
-        netBadge.style.backgroundColor = '#fff7ed';
-        netBadge.style.borderColor = '#fdba74';
-        netBadge.style.color = '#c2410c';
-        netDot.style.backgroundColor = '#ea580c';
-        const newTxt = `অফলাইন (${toBengaliNumber(this.pendingQueueCount)} জমা)`;
-        if (netText.textContent !== newTxt) netText.textContent = newTxt;
+        setIndicator(netBadge, netText, '#fff7ed', '#fdba74', '#c2410c', `অফলাইন (${toBengaliNumber(this.pendingQueueCount)} জমা)`);
+        setStyle(netDot, 'backgroundColor', '#ea580c');
       }
     }
 
     // 4. Icons + modal body are React (SaveStatusIcon / SaveStatusModalContent) and read getState()
     invalidateView('save-status');
   }
+}
+
+function setStyle(el: HTMLElement, prop: 'backgroundColor' | 'borderColor' | 'color', value: string): void {
+  if (el.dataset[`ss_${prop}`] === value) return;
+  el.dataset[`ss_${prop}`] = value;
+  el.style[prop] = value;
+}
+
+function setIndicator(box: HTMLElement, textEl: HTMLElement, bg: string, border: string, color: string, text: string): void {
+  setStyle(box, 'backgroundColor', bg);
+  setStyle(box, 'borderColor', border);
+  setStyle(box, 'color', color);
+  if (textEl.textContent !== text) textEl.textContent = text;
 }
 
 export const saveStatusService = new SaveStatusService();

@@ -24,7 +24,14 @@ import {
 
 export interface CloudDataProvider {
   getSections(): Record<string, Record<string, unknown>>;
-  applyChanges(changes: Array<{ section: string; id: string; value: unknown }>): Promise<boolean>;
+  /**
+   * Apply pulled/merged records locally. `onApplied` must be called synchronously right after the
+   * in-memory update (before any await), so the sync engine can read the applied values back.
+   */
+  applyChanges(
+    changes: Array<{ section: string; id: string; value: unknown }>,
+    onApplied?: () => void
+  ): Promise<boolean>;
 }
 
 export interface CloudSyncState {
@@ -60,6 +67,7 @@ class CloudStateSync {
   private rerun = false;
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
   private periodicTimer: ReturnType<typeof setInterval> | null = null;
+  private lastOutgoingCount = -1;
   private state: CloudSyncState = {
     active: false,
     syncing: false,
@@ -94,6 +102,8 @@ class CloudStateSync {
   }
 
   private emit(patch: Partial<CloudSyncState>): void {
+    const keys = Object.keys(patch) as Array<keyof CloudSyncState>;
+    if (keys.every((k) => this.state[k] === patch[k])) return; // nothing changed: don't re-render badges
     this.state = { ...this.state, ...patch };
     for (const l of this.listeners) {
       try {
@@ -180,13 +190,18 @@ class CloudStateSync {
       this.emit({ pendingCount: this.countPending() });
       return;
     }
-    this.emit({ syncing: true });
+    // `syncing` (the "Cloud Sync হচ্ছে..." badge) is only shown while this device uploads its own
+    // changes. Background downloads of other devices' changes happen silently, or every badge on
+    // every device would flicker each time anyone saves.
     try {
       await this.pull(arotId);
       if (this.arotId !== arotId) return;
+      let pendingAfter: number | null = null;
       if (!authService.isReadOnlyInspection()) {
         for (let round = 0; round < 4; round++) {
           const again = await this.push(arotId);
+          // Nothing was outgoing: no need to hash every record again just to count pending.
+          if (this.lastOutgoingCount === 0) pendingAfter = 0;
           if (!again || this.arotId !== arotId) break;
         }
       }
@@ -194,7 +209,7 @@ class CloudStateSync {
         syncing: false,
         lastError: null,
         lastSyncedAt: new Date().toISOString(),
-        pendingCount: this.countPending(),
+        pendingCount: pendingAfter ?? this.countPending(),
         initialSyncDone: true,
       });
     } catch (err) {
@@ -231,6 +246,7 @@ class CloudStateSync {
     const meta = this.meta!;
     const sections = this.provider!.getSections();
     const changes: Array<{ section: string; id: string; value: unknown }> = [];
+    const adopt = new Set<string>();
 
     for (const r of records) {
       if (!CLOUD_SECTIONS[r.section]) continue;
@@ -244,19 +260,42 @@ class CloudStateSync {
       const localChanged = m ? localHash !== m[1] : localJson !== undefined;
 
       if (!localChanged || localHash === remoteHash) {
-        if (localHash !== remoteHash) changes.push({ section: r.section, id: r.id, value: remoteVal });
+        if (localHash !== remoteHash) {
+          changes.push({ section: r.section, id: r.id, value: remoteVal });
+          adopt.add(key);
+        }
       } else {
         const merged = mergeCloudValues(r.section, r.id, localVal, remoteVal);
         if (merged !== localVal) changes.push({ section: r.section, id: r.id, value: merged });
       }
       meta.recs[key] = [r.rev, remoteHash];
     }
-    await this.applyChanges(changes);
+    await this.applyChanges(changes, adopt);
   }
 
-  private async applyChanges(changes: Array<{ section: string; id: string; value: unknown }>): Promise<void> {
+  /**
+   * `adopt`: keys whose server copy was taken as-is. Local normalization of such a record
+   * (row totals, ids, …) must not count as a new local edit, or every device would push it
+   * back and the change would bounce between all logged-in devices.
+   */
+  private async applyChanges(
+    changes: Array<{ section: string; id: string; value: unknown }>,
+    adopt: Set<string> = new Set()
+  ): Promise<void> {
     if (changes.length === 0) return;
-    const changed = await this.provider!.applyChanges(changes);
+    const meta = this.meta;
+    const provider = this.provider!;
+    const changed = await provider.applyChanges(changes, () => {
+      if (!meta || adopt.size === 0) return;
+      const sections = provider.getSections();
+      for (const key of adopt) {
+        const m = meta.recs[key];
+        if (!m || !m[1]) continue;
+        const sep = key.indexOf('|');
+        const value = sections[key.slice(0, sep)]?.[key.slice(sep + 1)];
+        if (value !== undefined) m[1] = hashString(toCloudJson(value));
+      }
+    });
     if (changed && typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('toka:cloud-applied', { detail: { sections: [...new Set(changes.map((c) => c.section))] } })
@@ -326,8 +365,12 @@ class CloudStateSync {
   /** Returns true if another round is needed (conflicts were merged). */
   private async push(arotId: string): Promise<boolean> {
     const outgoing = this.collectOutgoing();
-    this.emit({ pendingCount: outgoing.length });
-    if (outgoing.length === 0) return false;
+    this.lastOutgoingCount = outgoing.length;
+    if (outgoing.length === 0) {
+      this.emit({ pendingCount: 0 });
+      return false;
+    }
+    this.emit({ pendingCount: outgoing.length, syncing: true });
 
     let again = false;
     let batch: typeof outgoing = [];
@@ -369,6 +412,7 @@ class CloudStateSync {
     const sentByKey = new Map(sent.map((s) => [recordKey(s.section, s.id), s]));
     const current = this.provider!.getSections();
     const changes: Array<{ section: string; id: string; value: unknown }> = [];
+    const adopt = new Set<string>();
     let again = false;
     let denied = 0;
 
@@ -386,7 +430,10 @@ class CloudStateSync {
         meta.recs[key] = [r.rev, serverHash];
         // Server may have adjusted the record (e.g. kept other staff's rows) — take its version,
         // unless the user edited it again meanwhile (that edit is pushed next round).
-        if (serverHash !== mine.hash && !editedSinceSend) changes.push({ section: r.section, id: r.id, value: serverVal });
+        if (serverHash !== mine.hash && !editedSinceSend) {
+          changes.push({ section: r.section, id: r.id, value: serverVal });
+          adopt.add(key);
+        }
         if (editedSinceSend) again = true;
       } else if (r.status === 'conflict') {
         const merged = mergeCloudValues(r.section, r.id, nowVal, serverVal);
@@ -398,9 +445,10 @@ class CloudStateSync {
         denied++;
         meta.recs[key] = [r.rev, serverHash];
         changes.push({ section: r.section, id: r.id, value: serverVal });
+        adopt.add(key);
       }
     }
-    await this.applyChanges(changes);
+    await this.applyChanges(changes, adopt);
     if (denied > 0) console.warn(`[CloudSync] ${denied} change(s) rejected by server permissions and reverted`);
     return again;
   }

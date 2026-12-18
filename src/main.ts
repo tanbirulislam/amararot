@@ -28,7 +28,7 @@ import {
   applyAuthUIState,
   getFirstPermittedView,
   initViewRouting,
-  invalidateViewRenderCache
+  refreshActiveViewAfterRemoteChange
 } from './components/common/navigation';
 import { viewFromPath } from './lib/routes';
 import { cloudStateSync } from './services/sync/cloudStateSync';
@@ -883,27 +883,53 @@ export async function startTokaHisabApp(): Promise<void> {
     cloudStateSync.start(arotId).catch((e) => console.warn('[CloudSync] start error:', e));
   });
 
-  // Re-render the open screen when data from other devices arrives (never while the user is typing)
+  // Re-render the open screen when data from other devices arrives. With many staff saving at once
+  // this fires constantly, so: at most one refresh per REMOTE_REFRESH_MIN_GAP_MS, never while the
+  // user is typing or has a popup open, never in a hidden tab, and only if the open screen's data changed.
+  const REMOTE_REFRESH_DELAY_MS = 400;
+  const REMOTE_REFRESH_MIN_GAP_MS = 4000;
+  const REMOTE_REFRESH_BUSY_RETRY_MS = 1500;
   let cloudRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+  let cloudRefreshPending = false;
+  let lastCloudRefreshAt = 0;
+  const isUserBusy = (): boolean => {
+    const ae = document.activeElement as HTMLElement | null;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) {
+      return true;
+    }
+    const popups = document.querySelectorAll(
+      '.modal-overlay.active, [id*="modal"].active, [role="dialog"], [data-radix-popper-content-wrapper]'
+    );
+    return Array.prototype.some.call(popups, (el: Element) => el.getClientRects().length > 0);
+  };
+  const scheduleCloudRefresh = (delay: number) => {
+    if (cloudRefreshTimer) return;
+    cloudRefreshTimer = setTimeout(refreshAfterCloudChange, delay);
+  };
   const refreshAfterCloudChange = () => {
     cloudRefreshTimer = null;
-    const ae = document.activeElement as HTMLElement | null;
-    const editing =
-      !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable);
-    if (editing) {
-      cloudRefreshTimer = setTimeout(refreshAfterCloudChange, 1500);
+    if (!cloudRefreshPending) return;
+    if (document.visibilityState === 'hidden') return; // picked up on visibilitychange
+    if (isUserBusy()) {
+      scheduleCloudRefresh(REMOTE_REFRESH_BUSY_RETRY_MS);
       return;
     }
-    const view = storageService.getCurrentView();
-    if (!view || !authService.isAuthenticated()) return;
-    const scrollY = window.scrollY;
-    invalidateViewRenderCache();
-    switchView(view);
-    updateCustomerCountBadge();
-    window.scrollTo(0, scrollY);
+    const sinceLast = Date.now() - lastCloudRefreshAt;
+    if (sinceLast < REMOTE_REFRESH_MIN_GAP_MS) {
+      scheduleCloudRefresh(REMOTE_REFRESH_MIN_GAP_MS - sinceLast);
+      return;
+    }
+    cloudRefreshPending = false;
+    if (!storageService.getCurrentView() || !authService.isAuthenticated()) return;
+    if (refreshActiveViewAfterRemoteChange()) lastCloudRefreshAt = Date.now();
+    else updateCustomerCountBadge();
   };
   window.addEventListener('toka:cloud-applied', () => {
-    if (!cloudRefreshTimer) cloudRefreshTimer = setTimeout(refreshAfterCloudChange, 300);
+    cloudRefreshPending = true;
+    scheduleCloudRefresh(REMOTE_REFRESH_DELAY_MS);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && cloudRefreshPending) scheduleCloudRefresh(REMOTE_REFRESH_DELAY_MS);
   });
 
   authService.setSessionExpiredHandler((reason) => {

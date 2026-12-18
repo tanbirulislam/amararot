@@ -465,32 +465,7 @@ export function switchView(viewName: ViewType, optKachiId?: string): void {
     isViewDomPopulated(viewName);
 
   if (!canSkipRender) {
-    if (viewName === 'super_admin') {
-      renderSuperAdminViewFn();
-    } else if (viewName === 'users') {
-      renderUsersViewFn();
-    } else if (viewName === 'dashboard') {
-      renderDashboardFn();
-    } else if (viewName === 'toka') {
-      renderTokaFn();
-    } else if (viewName === 'customer') {
-      renderCustomerTableFn();
-    } else if (viewName === 'baki') {
-      renderBakiViewFn();
-    } else if (viewName === 'cash') {
-      renderCashViewFn();
-    } else if (viewName === 'kotiyan') {
-      renderKotiyanViewFn();
-    } else if (viewName === 'restore') {
-      renderRestoreViewFn();
-    } else if (viewName === 'chalan') {
-      if (optKachiId) {
-        storageService.setSelectedChalanKachiId(optKachiId);
-      }
-      renderChalanViewFn(optKachiId);
-    } else if (viewName === 'dag_somosti') {
-      renderDagSomostiFn();
-    }
+    renderViewContent(viewName, optKachiId);
     renderedViewSignatures.set(viewName, getExpectedViewSignature(viewName, optKachiId));
   }
 
@@ -504,6 +479,116 @@ export function switchView(viewName: ViewType, optKachiId?: string): void {
 
   updateCustomerCountBadge();
   saveStatusService.render();
+}
+
+function renderViewContent(viewName: ViewType, optKachiId?: string): void {
+  if (viewName === 'super_admin') {
+    renderSuperAdminViewFn();
+  } else if (viewName === 'users') {
+    renderUsersViewFn();
+  } else if (viewName === 'dashboard') {
+    renderDashboardFn();
+  } else if (viewName === 'toka') {
+    renderTokaFn();
+  } else if (viewName === 'customer') {
+    renderCustomerTableFn();
+  } else if (viewName === 'baki') {
+    renderBakiViewFn();
+  } else if (viewName === 'cash') {
+    renderCashViewFn();
+  } else if (viewName === 'kotiyan') {
+    renderKotiyanViewFn();
+  } else if (viewName === 'restore') {
+    renderRestoreViewFn();
+  } else if (viewName === 'chalan') {
+    if (optKachiId) {
+      storageService.setSelectedChalanKachiId(optKachiId);
+    }
+    renderChalanViewFn(optKachiId);
+  } else if (viewName === 'dag_somosti') {
+    renderDagSomostiFn();
+  }
+}
+
+const VIEW_ELEMENT_IDS: Partial<Record<ViewType, string>> = {
+  dashboard: 'view-dashboard',
+  toka: 'view-toka',
+  customer: 'view-customer',
+  kotiyan: 'view-kotiyan',
+  chalan: 'view-chalan',
+  dag_somosti: 'view-dag-somosti',
+  baki: 'view-baki',
+  cash: 'view-cash',
+  restore: 'view-restore',
+};
+
+/** Path of `el` under `root` (#id when it has one, else child indexes) so it can be found after a re-render. */
+function scrollKey(root: Element, el: Element): string {
+  if (el.id) return `#${el.id}`;
+  const parts: number[] = [];
+  let cur: Element | null = el;
+  while (cur && cur !== root) {
+    const parent: Element | null = cur.parentElement;
+    if (!parent) break;
+    parts.push(Array.prototype.indexOf.call(parent.children, cur));
+    cur = parent;
+  }
+  return parts.reverse().join('/');
+}
+
+function findByScrollKey(root: Element, key: string): Element | null {
+  if (key.startsWith('#')) return document.getElementById(key.slice(1));
+  let cur: Element | null = root;
+  for (const idx of key.split('/')) {
+    if (!cur || idx === '') return null;
+    cur = cur.children[Number(idx)] || null;
+  }
+  return cur;
+}
+
+/**
+ * Re-render the open screen after data arrived from another device — only if that screen's data
+ * actually changed. Unlike switchView it does not scroll to the top, re-sync the URL or flush
+ * saves, and it keeps the scroll position of the page and of scrollable tables inside it.
+ * Returns true if it re-rendered.
+ */
+export function refreshActiveViewAfterRemoteChange(): boolean {
+  const viewName = storageService.getCurrentView();
+  const viewElId = viewName ? VIEW_ELEMENT_IDS[viewName] : undefined;
+  if (!viewName || !viewElId) return false; // users / super admin screens don't show synced data
+  const nextSig = getExpectedViewSignature(viewName);
+  if (renderedViewSignatures.get(viewName) === nextSig && isViewDomPopulated(viewName)) return false;
+
+  const root = document.getElementById(viewElId);
+  const saved: Array<{ key: string; top: number; left: number }> = [];
+  if (root) {
+    root.querySelectorAll('*').forEach((el) => {
+      if (el.scrollTop > 0 || el.scrollLeft > 0) saved.push({ key: scrollKey(root, el), top: el.scrollTop, left: el.scrollLeft });
+    });
+  }
+  const winX = window.scrollX;
+  const winY = window.scrollY;
+
+  renderViewContent(viewName);
+  renderedViewSignatures.set(viewName, getExpectedViewSignature(viewName));
+
+  const restore = () => {
+    if (root) {
+      for (const { key, top, left } of saved) {
+        const el = findByScrollKey(root, key);
+        if (el && (el.scrollTop !== top || el.scrollLeft !== left)) {
+          el.scrollTop = top;
+          el.scrollLeft = left;
+        }
+      }
+    }
+    if (window.scrollX !== winX || window.scrollY !== winY) window.scrollTo(winX, winY);
+  };
+  restore();
+  // React views commit after this call returns: restore again once they have.
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(restore);
+  updateCustomerCountBadge();
+  return true;
 }
 
 /**
