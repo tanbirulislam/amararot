@@ -32,6 +32,11 @@ export interface CloudDataProvider {
     changes: Array<{ section: string; id: string; value: unknown }>,
     onApplied?: () => void
   ): Promise<boolean>;
+  /**
+   * Called right before local changes are collected for upload, to finish derived data that
+   * belongs to this device's own edits (e.g. link a typed paikar name to its customer record).
+   */
+  prepareOutgoing?(): void;
 }
 
 export interface CloudSyncState {
@@ -364,6 +369,11 @@ class CloudStateSync {
 
   /** Returns true if another round is needed (conflicts were merged). */
   private async push(arotId: string): Promise<boolean> {
+    try {
+      this.provider!.prepareOutgoing?.();
+    } catch (err) {
+      console.warn('[CloudSync] prepareOutgoing failed:', err);
+    }
     const outgoing = this.collectOutgoing();
     this.lastOutgoingCount = outgoing.length;
     if (outgoing.length === 0) {

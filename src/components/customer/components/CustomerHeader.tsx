@@ -5,6 +5,7 @@ import { callGlobal } from '../../../lib/globalActions';
 import { storageService } from '../../../services/storage/storageService';
 import { Button } from '../../ui/button';
 import { openAddCustomerModal } from '../customerManager';
+import { UnusedCustomerCleanup } from './UnusedCustomerCleanup';
 
 export function CustomerHeader() {
   const bannerLine = storageService.getFormattedArotBannerLine();
@@ -19,6 +20,7 @@ export function CustomerHeader() {
         <Button variant="outline" className="border-green-300 bg-green-50 text-green-800 hover:bg-green-100" onClick={() => callGlobal('openCustomerImportModal')}>
           <Inbox className="size-4" aria-hidden /> পাইকার Import
         </Button>
+        <UnusedCustomerCleanup />
         <Button onClick={() => openAddCustomerModal()}>
           <Plus className="size-4" aria-hidden /> নতুন পাইকার যোগ
         </Button>

@@ -99,6 +99,8 @@ export function generateUniqueId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 }
 
+/** How long another user's unlinked paikar name must stay unchanged before it is linked to a customer. */
+const CUSTOMER_LINK_SETTLE_MS = 8000;
 const KACHIS_STORAGE_KEY = 'dainik_toka_kachis_v1';
 const CUSTOMERS_STORAGE_KEY = 'dainik_toka_customers_v1';
 const SEQ_STORAGE_KEY = 'dainik_toka_customer_seq_v1';
@@ -516,6 +518,7 @@ export class StorageService {
     cloudStateSync.register({
       getSections: () => this.getCloudSections(),
       applyChanges: (changes, onApplied) => this.applyCloudChanges(changes, onApplied),
+      prepareOutgoing: () => this.linkTypedCustomers(),
     });
   }
 
@@ -1691,13 +1694,13 @@ export class StorageService {
   }
 
   /**
-   * `fromRemote`: data just pulled from the cloud. Customer linking is skipped then: the device that
-   * made the change already linked it, and creating customers here would give every logged-in device
-   * its own duplicate customer (each pushed back to the server).
+   * `fromRemote`: data just pulled from the cloud. Customer linking is skipped then; linkTypedCustomers
+   * does it right after the pull, once all pages are in, and uploads the result.
+   * A typed name is only linked to an existing customer, never turned into a new one: new paikar are
+   * created only by the "সংরক্ষণ" button.
    */
   private ensureConsistency(skipSave: boolean = false, opts?: { fromRemote?: boolean }): void {
     const linkCustomers = !opts?.fromRemote;
-    let customerAdded = false;
     let kachiUpdated = false;
     const currentArotId = this.activeArotId || 'arot_1';
     this.kachis.forEach((kachi) => {
@@ -1777,12 +1780,6 @@ export class StorageService {
               row.customerId = match.customerId;
               kachiUpdated = true;
               thisKachiChanged = true;
-            } else {
-              const newRes = this.getOrCreateCustomer(trimmed);
-              row.customerId = newRes.customerId;
-              customerAdded = true;
-              kachiUpdated = true;
-              thisKachiChanged = true;
             }
           }
         }
@@ -1791,13 +1788,71 @@ export class StorageService {
         this.markKachiDirty(kachi.id);
       }
     });
-    if (!skipSave) {
-      if (customerAdded) {
-        this.saveCustomers();
+    if (!skipSave && kachiUpdated) {
+      this.saveKachis();
+    }
+  }
+
+  /** rowId -> unlinked name of another user's row and when this device first saw it (see linkTypedCustomers). */
+  private customerLinkPending = new Map<string, { name: string; since: number }>();
+  private customerLinkRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Links rows whose typed paikar name matches an existing customer exactly but have no customerId yet
+   * (e.g. the admin added that paikar after the entry was made). Runs before each upload.
+   * It never creates a customer: a name that is not in the list stays unlinked until someone presses
+   * "সংরক্ষণ" or adds that paikar, so half-typed names never become customers.
+   *
+   * - A name still being typed is skipped: on this device the focused row; for another user's row, until
+   *   its name has stayed the same here for CUSTOMER_LINK_SETTLE_MS.
+   * - Other users' rows are handled only by an admin's device (staff cannot change them).
+   */
+  public linkTypedCustomers(): void {
+    if (authService.isReadOnlyInspection()) return;
+    const user = authService.getSession()?.user;
+    if (!user?.userId) return;
+    const isAdmin = user.role === 'arot_admin' || user.role === 'platform_super_admin';
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    const typingRowId = active?.id?.startsWith('cust-input-') ? active.id.slice('cust-input-'.length) : '';
+    const now = Date.now();
+    const stillPending = new Set<string>();
+    let changed = false;
+    for (const kachi of this.kachis) {
+      if (kachi.isVoided) continue;
+      for (const row of kachi.rows) {
+        if (row.isVoided || row.id === typingRowId) continue;
+        const name = (row.customer || '').trim();
+        if (!name || (row.customerId && this.findCustomerById(row.customerId))) continue;
+        const own = row.createdByUserId === user.userId;
+        if (!own && !isAdmin) continue;
+        const match = this.findCustomerByNameOrCode(name);
+        if (!match) continue;
+        if (!own) {
+          const seen = this.customerLinkPending.get(row.id);
+          if (!seen || seen.name !== name) {
+            this.customerLinkPending.set(row.id, { name, since: now });
+            stillPending.add(row.id);
+            continue;
+          }
+          if (now - seen.since < CUSTOMER_LINK_SETTLE_MS) {
+            stillPending.add(row.id);
+            continue;
+          }
+        }
+        row.customerId = match.customerId;
+        this.markKachiDirty(kachi.id, row.id);
+        changed = true;
       }
-      if (kachiUpdated) {
-        this.saveKachis();
-      }
+    }
+    for (const id of this.customerLinkPending.keys()) {
+      if (!stillPending.has(id)) this.customerLinkPending.delete(id);
+    }
+    if (changed) void this.saveKachis();
+    if (stillPending.size > 0 && !this.customerLinkRetryTimer) {
+      this.customerLinkRetryTimer = setTimeout(() => {
+        this.customerLinkRetryTimer = null;
+        cloudStateSync.notifyLocalChange();
+      }, CUSTOMER_LINK_SETTLE_MS + 500);
     }
   }
 
@@ -2247,6 +2302,57 @@ export class StorageService {
     cust.deletedAt = new Date().toISOString();
     this.saveCustomers();
     return true;
+  }
+
+  /**
+   * Paikar with no address and no mobile that nothing uses: no toka row (by id, or by name for an unlinked
+   * row), no baki entry, and no mention in cash, chalan or kotiyan data. Most are names the old app saved
+   * by itself while someone was still typing in a toka row.
+   */
+  public findUnusedBlankCustomers(): Customer[] {
+    const norm = (t: string | undefined) => (t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const usedIds = new Set<string>();
+    const usedNames = new Set<string>();
+    for (const kachi of this.kachis) {
+      for (const row of kachi.rows) {
+        if (row.customerId && this.findCustomerById(row.customerId)) usedIds.add(row.customerId);
+        else if (row.customer) usedNames.add(norm(row.customer));
+      }
+    }
+    for (const [id, ledger] of Object.entries(this.dueLedgersMap)) {
+      if ((ledger?.dueEntries?.length || 0) + (ledger?.paymentEntries?.length || 0) > 0) usedIds.add(id);
+    }
+    const sections = this.getCloudSections();
+    const otherData = JSON.stringify(
+      Object.entries(sections)
+        .filter(([key]) => key !== 'customers' && key !== 'dueLedgers' && key !== 'kachis')
+        .map(([, value]) => value)
+    );
+    return this.customers.filter(
+      (c) =>
+        !c.isDeleted &&
+        !(c.address || '').trim() &&
+        !(c.mobile || '').trim() &&
+        !usedIds.has(c.customerId) &&
+        !usedNames.has(norm(c.name)) &&
+        !otherData.includes(c.customerId)
+    );
+  }
+
+  /** Deletes several paikar at once (one save and one upload). Returns how many were deleted. */
+  public deleteCustomers(customerIds: string[]): number {
+    const nowIso = new Date().toISOString();
+    let count = 0;
+    for (const id of customerIds) {
+      const cust = this.findCustomerById(id);
+      if (!cust || cust.isDeleted) continue;
+      cust.isDeleted = true;
+      cust.status = 'inactive';
+      cust.deletedAt = nowIso;
+      count++;
+    }
+    if (count > 0) this.saveCustomers();
+    return count;
   }
 
   // --- Due & Payment Ledger Operations ---

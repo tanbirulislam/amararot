@@ -17,6 +17,7 @@ let renderTokaFn: () => void = () => {};
 let renderCustomerTableFn: () => void = () => {};
 let renderKotiyanViewFn: () => void = () => {};
 let renderChalanViewFn: (kachiId?: string) => void = () => {};
+let refreshChalanAfterRemoteFn: (() => void) | null = null;
 let renderDagSomostiFn: () => void = () => {};
 let renderBakiViewFn: () => void = () => {};
 let renderCashViewFn: () => void = () => {};
@@ -142,6 +143,7 @@ export function registerViewRenderers(renderers: {
   renderCustomerTable: () => void;
   renderKotiyanView: () => void;
   renderChalanView: (kachiId?: string) => void;
+  refreshChalanAfterRemoteChange?: () => void;
   renderDagSomosti?: () => void;
   renderBakiView?: () => void;
   renderCashView?: () => void;
@@ -154,6 +156,7 @@ export function registerViewRenderers(renderers: {
   renderCustomerTableFn = renderers.renderCustomerTable;
   renderKotiyanViewFn = renderers.renderKotiyanView;
   renderChalanViewFn = renderers.renderChalanView;
+  refreshChalanAfterRemoteFn = renderers.refreshChalanAfterRemoteChange || null;
   if (renderers.renderDagSomosti) {
     renderDagSomostiFn = renderers.renderDagSomosti;
   }
@@ -569,7 +572,8 @@ export function refreshActiveViewAfterRemoteChange(): boolean {
   const winX = window.scrollX;
   const winY = window.scrollY;
 
-  renderViewContent(viewName);
+  if (viewName === 'chalan' && refreshChalanAfterRemoteFn) refreshChalanAfterRemoteFn();
+  else renderViewContent(viewName);
   renderedViewSignatures.set(viewName, getExpectedViewSignature(viewName));
 
   const restore = () => {

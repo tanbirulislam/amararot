@@ -176,6 +176,9 @@ function mergeObjects(local: Obj, remote: Obj): Obj {
 export function mergeCloudValues(section: string, id: string, local: unknown, remote: unknown): unknown {
   if (local === undefined) return remote;
   if (remote === undefined) return local;
+  // The chalan print list is edited as a whole (rows deleted, reordered, re-typed). Joining two versions
+  // by row id would bring deleted rows back, so the device that edited it last keeps its version.
+  if (section === 'chalanWorkingRows') return local;
   if (section === 'meta' && MAX_WINS_META.has(id) && typeof local === 'number' && typeof remote === 'number') {
     return Math.max(local, remote);
   }

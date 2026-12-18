@@ -390,9 +390,16 @@ export async function pushCloudState(
       const isDelete = Boolean(item.deleted);
       const exists = Boolean(existing && !existing.deleted);
       const action: PermissionAction = isDelete ? 'delete' : exists ? 'edit' : 'create';
+      // Anyone who makes toka entries may add a NEW paikar from a toka row (the "সংরক্ষণ" button) and
+      // advance the paikar code counter with it; editing or deleting paikar still needs customer rights.
+      const tokaAddsPaikar =
+        !isDelete &&
+        ((section === 'customers' && !exists) || (section === 'meta' && id === 'nextCustomerCodeSeq')) &&
+        (can(user, readOnly, 'toka', 'create') || can(user, readOnly, 'toka', 'edit'));
       const allowed =
         (section === 'meta' && ADMIN_ONLY_META.has(id) ? isAdmin(user) && !readOnly : true) &&
-        (can(user, readOnly, mod, action) ||
+        (tokaAddsPaikar ||
+          can(user, readOnly, mod, action) ||
           (!isDelete && can(user, readOnly, mod, exists ? 'create' : 'edit')));
       if (!allowed) {
         deny(`অনুমতি নেই (${mod}:${action})`);

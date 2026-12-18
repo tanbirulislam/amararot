@@ -282,6 +282,7 @@ import {
 import {
   openChalanView,
   renderChalanView,
+  refreshChalanAfterRemoteChange,
   openChalanHub,
   openChalanSheet,
   printChalanDirect,
@@ -846,6 +847,7 @@ export async function startTokaHisabApp(): Promise<void> {
     renderCustomerTable,
     renderKotiyanView,
     renderChalanView,
+    refreshChalanAfterRemoteChange,
     renderDagSomosti: renderDagSomostiView,
     renderBakiView,
     renderCashView: renderCashKhataView,

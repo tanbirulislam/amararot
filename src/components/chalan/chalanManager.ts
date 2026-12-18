@@ -87,6 +87,44 @@ function refreshChalanView(): void {
   invalidateView('chalan');
 }
 
+/**
+ * Values the sheet's uncontrolled inputs show (row bira/dor, deductions, supplier info). Recorded each
+ * time the sheet is rendered or edited here, so a refresh after another device's change can tell whether
+ * the inputs are still right (just re-render) or must be rebuilt (remount).
+ */
+let chalanRenderedInputsSig = '';
+function chalanInputsSignature(kachiId: string): string {
+  const rows = storageService.getChalanWorkingRows(kachiId, true).map((r) => [r.id, r.quantity, r.rate]);
+  return JSON.stringify([rows, storageService.getChalanDeductions(kachiId), storageService.getChalanSupplierInfo(kachiId)]);
+}
+
+function isTypingInChalanSheet(): boolean {
+  const el = typeof document !== 'undefined' ? document.activeElement : null;
+  const sheet = typeof document !== 'undefined' ? document.getElementById('chalan-sheet-container') : null;
+  return Boolean(el && sheet && sheet.contains(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'));
+}
+
+/**
+ * Called when data from another device arrived while the chalan screen is open. Re-renders in place
+ * (keeps scroll, focus and typed values) and rebuilds the sheet only when values shown in its inputs
+ * changed and the user is not typing in it.
+ */
+export function refreshChalanAfterRemoteChange(): void {
+  const kachiId = chalanActiveSubView === 'sheet' ? chalanSheetKachiId : null;
+  const kachi = kachiId ? storageService.findKachiById(kachiId) : undefined;
+  if (!kachiId || !kachi || kachi.isVoided || !storageService.canAccessKachiForCurrentUser(kachi)) {
+    if (chalanActiveSubView === 'sheet') renderChalanView(storageService.getSelectedChalanKachiId() || undefined);
+    else refreshChalanView();
+    return;
+  }
+  if (isTypingInChalanSheet() || chalanInputsSignature(kachiId) === chalanRenderedInputsSig) {
+    refreshChalanView();
+    scheduleChalanPrintCopiesSync(kachiId);
+    return;
+  }
+  renderChalanView(kachiId);
+}
+
 export function flushPendingChalanPrintRender(): void {
   if (!pendingChalanPrintSync) return;
   if (pendingChalanPrintSync.timer) {
@@ -278,6 +316,7 @@ export function openChalanView(kachiId?: string, forcedMode?: 'hub' | 'sheet'): 
 export function updateChalanLiveCalculations(kachiId: string): void {
   const kachi = storageService.findKachiById(kachiId);
   if (!kachi || !storageService.canAccessKachiForCurrentUser(kachi)) return;
+  chalanRenderedInputsSig = chalanInputsSignature(kachiId);
   refreshChalanView();
   scheduleChalanPrintCopiesSync(kachiId);
 }
@@ -455,7 +494,15 @@ export function handleChalanAddRow(): void {
   };
   workingRows.push(newRow);
   storageService.saveChalanWorkingRows(kachiId, workingRows);
-  renderChalanView(kachiId);
+  // Rows are keyed by id, so the new row just appears; no remount (keeps scroll and typed values).
+  updateChalanLiveCalculations(kachiId);
+  requestAnimationFrame(() => {
+    const input = document.getElementById(`chalan-row-qty-${newRow.id}`) as HTMLInputElement | null;
+    if (input) {
+      input.scrollIntoView({ block: 'nearest' });
+      input.focus();
+    }
+  });
 }
 
 interface ChalanDagClickTrack {
@@ -550,7 +597,8 @@ export function handleChalanDeleteRow(rowId: string): void {
   let workingRows = storageService.getChalanWorkingRows(kachiId);
   workingRows = workingRows.filter((r) => r.id !== rowId);
   storageService.saveChalanWorkingRows(kachiId, workingRows);
-  renderChalanView(kachiId);
+  // No remount: the row disappears in place and the table keeps its scroll position.
+  updateChalanLiveCalculations(kachiId);
 }
 
 export function handleChalanResetFromToka(): void {
