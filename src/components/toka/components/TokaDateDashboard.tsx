@@ -115,7 +115,7 @@ export function TokaDateDashboard() {
           >
             <div className="text-[13px] font-semibold text-slate-600">{c.label}</div>
             <div
-              className={`mt-1.5 break-words font-extrabold ${
+              className={`mt-1.5 break-words font-extrabold tabular-nums ${
                 c.highlight ? 'text-[19px] text-[#14532d] sm:text-[24px]' : 'text-[20px] text-slate-900 sm:text-[24px]'
               }`}
             >

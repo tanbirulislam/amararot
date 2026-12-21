@@ -732,6 +732,15 @@ export function updateNetworkStatusBadge(isOnline: boolean, pendingCount: number
   const dot = document.getElementById('nav-network-dot');
   const text = document.getElementById('nav-network-text');
   const badge = document.getElementById('nav-network-status');
+  const pending = document.getElementById('nav-network-pending');
+  if (pending) {
+    // Count lives in a corner badge (absolute) so the pill's size never changes on sync.
+    const label = pendingCount > 0 ? toBengaliNumber(pendingCount) : '';
+    if (pending.textContent !== label) pending.textContent = label;
+    const vis = pendingCount > 0 ? 'visible' : 'hidden';
+    if (pending.style.visibility !== vis) pending.style.visibility = vis;
+    pending.style.backgroundColor = isOnline ? '#f59e0b' : '#dc2626';
+  }
   if (badge) {
     if (isOnline) {
       badge.style.backgroundColor = '#f0fdf4';
@@ -739,7 +748,7 @@ export function updateNetworkStatusBadge(isOnline: boolean, pendingCount: number
       badge.style.color = '#166534';
       if (dot) dot.style.backgroundColor = '#16a34a';
       if (text) {
-        text.textContent = pendingCount > 0 ? `অনলাইন (${toBengaliNumber(pendingCount)} অপেক্ষমাণ)` : 'অনলাইন';
+        if (text.textContent !== 'অনলাইন') text.textContent = 'অনলাইন';
       }
     } else {
       badge.style.backgroundColor = '#fef2f2';
@@ -747,7 +756,7 @@ export function updateNetworkStatusBadge(isOnline: boolean, pendingCount: number
       badge.style.color = '#991b1b';
       if (dot) dot.style.backgroundColor = '#dc2626';
       if (text) {
-        text.textContent = `অফলাইন (${toBengaliNumber(pendingCount)} জমা)`;
+        if (text.textContent !== 'অফলাইন') text.textContent = 'অফলাইন';
       }
     }
   }

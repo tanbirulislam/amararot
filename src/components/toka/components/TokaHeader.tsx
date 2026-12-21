@@ -70,11 +70,19 @@ export function TokaHeader() {
 
           <div
             id="nav-network-status" suppressHydrationWarning
-            className="network-badge inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold sm:font-bold px-2.5 sm:px-3 py-1 rounded-md bg-[#f0fdf4] border-[1.5px] border-[#86efac] text-[#166534] not-print:[#view-toka_&]:py-1.5! not-print:[#view-toka_&]:px-3! not-print:[#view-toka_&]:text-[14px]!"
+            className="network-badge relative shrink-0 whitespace-nowrap min-w-[7.5rem] justify-center inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold sm:font-bold px-2.5 sm:px-3 py-1 rounded-md bg-[#f0fdf4] border-[1.5px] border-[#86efac] text-[#166534] not-print:[#view-toka_&]:py-1.5! not-print:[#view-toka_&]:px-3! not-print:[#view-toka_&]:text-[14px]!"
             title="ডিভাইস সংযোগ স্থিতি"
           >
             <span id="nav-network-dot" suppressHydrationWarning className="w-2 h-2 rounded-full bg-[#16a34a] inline-block" />
             <span id="nav-network-text" suppressHydrationWarning>অনলাইন</span>
+            {/* Pending-sync count: absolutely positioned so the pill never changes size. */}
+            <span
+              id="nav-network-pending"
+              suppressHydrationWarning
+              className="pointer-events-none absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-amber-500 text-white text-[11px] font-bold leading-5 text-center tabular-nums shadow"
+              style={{ visibility: 'hidden' }}
+              title="ক্লাউড সিঙ্ক অপেক্ষমাণ"
+            />
           </div>
         </div>
       </div>
