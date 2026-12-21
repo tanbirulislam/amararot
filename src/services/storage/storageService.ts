@@ -4107,7 +4107,9 @@ export class StorageService {
           } else {
             const next = value as Kachi;
             if (!Array.isArray(next.rows)) next.rows = [];
+            // Collapsed/expanded is per-device UI state: never take it from synced data.
             if (local && typeof local.isCollapsed === 'boolean') next.isCollapsed = local.isCollapsed;
+            else delete next.isCollapsed;
             if (local && Array.isArray(local.rows)) {
               const keep = new Set(next.rows.map((r) => r.id));
               for (const r of local.rows) if (r?.id && !keep.has(r.id)) removedRowIds.push(r.id);

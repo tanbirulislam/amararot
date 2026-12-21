@@ -128,6 +128,10 @@ class CloudStateSync {
       this.stop();
       this.arotId = arotId;
       this.meta = this.loadMeta(arotId, session.user.userId);
+    } else if (authService.isReadOnlyInspection()) {
+      // Read-only inspection never persists data locally, and a workspace switch reloads it from
+      // local storage: start over with a full download so the screen matches the server again.
+      this.meta = this.loadMeta(arotId, session.user.userId);
     }
     this.emit({ active: true, lastError: null });
     if (!this.periodicTimer) {
@@ -260,9 +264,10 @@ class CloudStateSync {
       const localJson = localVal === undefined ? undefined : toCloudJson(localVal);
       const localHash = localJson === undefined ? '' : hashString(localJson);
       const remoteVal = r.deleted || r.json === undefined ? undefined : JSON.parse(r.json);
-      const remoteHash = remoteVal === undefined ? '' : hashString(r.json!);
+      const remoteHash = remoteVal === undefined ? '' : hashString(toCloudJson(remoteVal));
       const m = meta.recs[key];
-      const localChanged = m ? localHash !== m[1] : localJson !== undefined;
+      // Read-only inspection has no local edits: the server copy always wins.
+      const localChanged = authService.isReadOnlyInspection() ? false : m ? localHash !== m[1] : localJson !== undefined;
 
       if (!localChanged || localHash === remoteHash) {
         if (localHash !== remoteHash) {
@@ -360,6 +365,8 @@ class CloudStateSync {
 
   private countPending(): number {
     if (!this.meta || !this.provider) return 0;
+    // Read-only inspection never uploads, so nothing is ever pending.
+    if (authService.isReadOnlyInspection()) return 0;
     try {
       return this.collectOutgoing().length;
     } catch {
@@ -431,7 +438,9 @@ class CloudStateSync {
       const mine = sentByKey.get(key);
       if (!mine) continue;
       const serverVal = r.deleted || r.json === undefined ? undefined : JSON.parse(r.json);
-      const serverHash = serverVal === undefined ? '' : hashString(r.json!);
+      // Hash the server copy the same way as local data (transient fields such as isCollapsed
+      // stripped), or an unchanged record looks edited forever and is pushed back every cycle.
+      const serverHash = serverVal === undefined ? '' : hashString(toCloudJson(serverVal));
 
       const nowVal = current[r.section]?.[r.id];
       const editedSinceSend = (nowVal === undefined ? '' : hashString(toCloudJson(nowVal))) !== mine.hash;
@@ -466,6 +475,8 @@ class CloudStateSync {
   // ---------------------------------------------------------------------------
   private loadMeta(arotId: string, userId: string): SyncMeta {
     const fresh: SyncMeta = { userId, rev: 0, recs: {} };
+    // Read-only inspection keeps no local copy of the data, so a saved sync position would be a lie.
+    if (authService.isReadOnlyInspection()) return fresh;
     try {
       const raw = localStorage.getItem(META_PREFIX + arotId);
       if (!raw) return fresh;
@@ -480,6 +491,7 @@ class CloudStateSync {
 
   private saveMeta(): void {
     if (!this.arotId || !this.meta) return;
+    if (authService.isReadOnlyInspection()) return;
     try {
       localStorage.setItem(META_PREFIX + this.arotId, JSON.stringify(this.meta));
     } catch {

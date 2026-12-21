@@ -381,13 +381,23 @@ class SaveStatusService {
     const netText = document.getElementById('nav-network-text');
     if (netBadge && netDot && netText) {
       if (this.isOnline) {
-        const newTxt = this.pendingQueueCount > 0 ? `অনলাইন (${toBengaliNumber(this.pendingQueueCount)} অপেক্ষমাণ)` : 'অনলাইন';
-        setIndicator(netBadge, netText, '#f0fdf4', '#86efac', '#166534', newTxt);
+        setIndicator(netBadge, netText, '#f0fdf4', '#86efac', '#166534', 'অনলাইন');
         setStyle(netDot, 'backgroundColor', '#16a34a');
       } else {
-        setIndicator(netBadge, netText, '#fff7ed', '#fdba74', '#c2410c', `অফলাইন (${toBengaliNumber(this.pendingQueueCount)} জমা)`);
+        setIndicator(netBadge, netText, '#fff7ed', '#fdba74', '#c2410c', 'অফলাইন');
         setStyle(netDot, 'backgroundColor', '#ea580c');
       }
+    }
+
+    // Pending count lives only in the corner badge (absolute), so the pill never changes size.
+    const netPending = document.getElementById('nav-network-pending');
+    if (netPending) {
+      const label = this.pendingQueueCount > 0 ? toBengaliNumber(this.pendingQueueCount) : '';
+      if (netPending.textContent !== label) netPending.textContent = label;
+      const vis = this.pendingQueueCount > 0 ? 'visible' : 'hidden';
+      if (netPending.style.visibility !== vis) netPending.style.visibility = vis;
+      const bg = this.isOnline ? '#f59e0b' : '#dc2626';
+      if (netPending.style.backgroundColor !== bg) netPending.style.backgroundColor = bg;
     }
 
     // 4. Icons + modal body are React (SaveStatusIcon / SaveStatusModalContent) and read getState()

@@ -23,6 +23,7 @@ import {
   isValidRecordId,
   isValidSection,
   recordKey,
+  toCloudJson,
   type CloudPushItem,
   type CloudPushResult,
   type CloudRecord,
@@ -459,7 +460,8 @@ export async function pushCloudState(
               continue;
             }
           }
-          json = JSON.stringify(value);
+          // Same serialization as the client (drops transient UI fields such as isCollapsed).
+          json = toCloudJson(value);
         } catch {
           deny('অবৈধ JSON');
           continue;
