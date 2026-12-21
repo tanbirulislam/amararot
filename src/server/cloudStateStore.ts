@@ -306,10 +306,32 @@ function mergeRestrictedKachi(user: ArotUserPublic, existing: Obj, incoming: Obj
     if (next) rows.push(next); // own row updated (rows removed by the owner are dropped)
     incomingById.delete(row.id);
   }
-  for (const row of incomingById.values()) {
-    const exists = existingRows.some((r) => r.id === row.id);
-    if (!exists && authStore.canUserAccessOwnedRecord(user, row, base)) rows.push(row);
-  }
+  // New rows: insert at the position the client placed them (right after their
+  // preceding row in the incoming order), not at the end — otherwise a row
+  // inserted mid-list by staff jumps to the bottom after sync.
+  const existingIds = new Set(existingRows.map((r) => r && r.id));
+  incomingRows.forEach((row, i) => {
+    if (!row || !row.id || !incomingById.has(row.id)) return;
+    if (existingIds.has(row.id) || !authStore.canUserAccessOwnedRecord(user, row, base)) return;
+    let at = -1;
+    for (let j = i - 1; j >= 0 && at === -1; j--) {
+      const prevId = incomingRows[j]?.id;
+      if (prevId) at = rows.findIndex((r) => r.id === prevId);
+    }
+    if (at !== -1) {
+      rows.splice(at + 1, 0, row);
+    } else {
+      // No known predecessor: place before the next known incoming row, else at the end.
+      let next = -1;
+      for (let j = i + 1; j < incomingRows.length && next === -1; j++) {
+        const nextId = incomingRows[j]?.id;
+        if (nextId) next = rows.findIndex((r) => r.id === nextId);
+      }
+      if (next !== -1) rows.splice(next, 0, row);
+      else rows.push(row);
+    }
+    incomingById.delete(row.id);
+  });
   base.rows = rows;
   return base;
 }
