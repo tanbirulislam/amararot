@@ -206,8 +206,8 @@ function CashMemoSlipBody({ data, paperSize, shopTitle }: { data: CustomerCashMe
               <tr key={`${tx.kachiId}-${tx.rowId}`} className="memo-table-row">
                 <td className="memo-col-kachi">{memoWriter(tx)}</td>
                 <td className="memo-col-qty">{toBengaliNumber(tx.quantity)}</td>
-                <td className="memo-col-rate">৳ {toBengaliNumber(tx.rate)}</td>
-                <td className="memo-col-total">৳ {formatPrintNumberBengali(tx.total)}</td>
+                <td className="memo-col-rate">{toBengaliNumber(tx.rate)}</td>
+                <td className="memo-col-total">{formatPrintNumberBengali(tx.total)}</td>
               </tr>
             ))}
           </tbody>
@@ -221,7 +221,7 @@ function CashMemoSlipBody({ data, paperSize, shopTitle }: { data: CustomerCashMe
           </div>
           <div className="memo-summary-row memo-summary-grand">
             <span className="memo-grand-lbl">সর্বমোট প্রদেয়:</span>
-            <span className="memo-grand-val">৳ {formatPrintNumberBengali(data.totalAmount)}</span>
+            <span className="memo-grand-val">{formatPrintNumberBengali(data.totalAmount)}</span>
           </div>
         </div>
         <div className="memo-footer" style={{ textAlign: 'center', marginTop: 5, paddingTop: 3, borderTop: '1px dashed #cbd5e1' }}>
