@@ -10,7 +10,7 @@ import { KachiCard } from './KachiCard';
 
 /** Contents of `#kachi-list` (navigation.ts checks that this element has children). */
 export function KachiList() {
-  const { kachis, perms, epoch, remainingKachis, totalKachiCount } = useTokaData();
+  const { kachis, perms, remainingKachis, totalKachiCount } = useTokaData();
 
 
   if (kachis.length === 0) {
@@ -29,7 +29,7 @@ export function KachiList() {
   return (
     <>
       {kachis.map((vm) => (
-        <KachiCard key={vm.kachi.id} vm={vm} perms={perms} epoch={epoch} />
+        <KachiCard key={vm.kachi.id} vm={vm} perms={perms} />
       ))}
       {remainingKachis > 0 && (
         <div className="col-span-full rounded-lg border-[1.5px] border-dashed border-green-300 bg-slate-50 p-3.5 text-center">

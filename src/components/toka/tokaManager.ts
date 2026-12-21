@@ -44,7 +44,7 @@ let currentTokaStaffFilterMode: 'all' | 'mystaff' = 'all';
 let globalTokaLayoutMode: 'default' | 'vertical' | 'horizontal' | 'custom' = 'default';
 let tokaFilterIndicatorText = 'প্রদর্শন: সব কাঁচি';
 
-/** Bumped by every full renderToka(): rows are keyed with it so their uncontrolled inputs are rebuilt from data. */
+/** Bumped by every full renderToka(). Rows keep stable keys; their inputs re-read data via useSyncedInput (never the focused one). */
 let tokaRenderEpoch = 0;
 
 /** Re-render React views synchronously when possible (callers read the DOM right after). */

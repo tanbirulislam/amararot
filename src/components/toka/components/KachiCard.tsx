@@ -21,6 +21,7 @@ import {
   type TokaPermissions,
 } from '../tokaManager';
 import { KachiRow } from './KachiRow';
+import { useSyncedInput } from '../data/useSyncedInput';
 
 const TABLE_HEADERS: Array<{ className: string; label: string; title?: string }> = [
   { className: K.thSn, label: 'নং', title: 'বিরা টোকা দাগ' },
@@ -36,12 +37,11 @@ const TABLE_HEADERS: Array<{ className: string; label: string; title?: string }>
 interface KachiCardProps {
   vm: TokaKachiViewModel;
   perms: TokaPermissions;
-  /** Render epoch: rows/inputs are re-created from data on every full renderToka(). */
-  epoch: number;
 }
 
-export function KachiCard({ vm, perms, epoch }: KachiCardProps) {
+export function KachiCard({ vm, perms }: KachiCardProps) {
   const { kachi, isCollapsed, isExpanded, isHorizFull } = vm;
+  const bechalRef = useSyncedInput(kachi.bechalName || '');
   const readOnly = !perms.canEditToka;
   const cardClass = [
     'kachi-card',
@@ -73,7 +73,7 @@ export function KachiCard({ vm, perms, epoch }: KachiCardProps) {
               <span className={K.bechalWrap} onClick={(e) => e.stopPropagation()}>
                 <span className={K.bechalLbl}>বেচাল:</span>
                 <input
-                  key={epoch}
+                  ref={bechalRef}
                   type="text"
                   className={K.bechalInput}
                   id={`kachi-bechal-name-${kachi.id}`}
@@ -138,7 +138,7 @@ export function KachiCard({ vm, perms, epoch }: KachiCardProps) {
               ) : (
                 vm.rows.map((rowVm) => (
                   <KachiRow
-                    key={`${rowVm.row.id}:${epoch}`}
+                    key={rowVm.row.id}
                     kachiId={kachi.id}
                     vm={rowVm}
                     readOnly={readOnly}

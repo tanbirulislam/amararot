@@ -1,8 +1,10 @@
 'use client';
 
+import { useLayoutEffect, useRef } from 'react';
 import { CircleAlert, X } from 'lucide-react';
 import { K } from '../data/kachiClasses';
 import { useTokaAutocomplete } from '../data/useTokaData';
+import { useSyncedInput } from '../data/useSyncedInput';
 import {
   addRowAfter,
   handleBiraTokaBlur,
@@ -42,6 +44,20 @@ interface KachiRowProps {
  */
 export function KachiRow({ kachiId, vm, readOnly, canDelete }: KachiRowProps) {
   const { row } = vm;
+  const biraRef = useSyncedInput(String(vm.biraTokaVal ?? ''));
+  const custRef = useSyncedInput(String(vm.displayCustomerVal ?? ''));
+  const qtyRef = useSyncedInput(String(vm.qtyVal ?? ''));
+  const rateRef = useSyncedInput(String(vm.rateVal ?? ''));
+  const noteRef = useSyncedInput(String(row.note || ''));
+  const saveBtnRef = useRef<HTMLButtonElement>(null);
+  // The save button is also toggled imperatively while typing; re-apply the data-derived
+  // state after every render so a re-render never leaves it stale (skip while the user is typing).
+  useLayoutEffect(() => {
+    const btn = saveBtnRef.current;
+    if (!btn || custRef.current === document.activeElement) return;
+    const display = vm.showSaveBtn ? 'inline-flex' : 'none';
+    if (btn.style.display !== display) btn.style.display = display;
+  });
   const rowId = row.id;
 
   return (
@@ -50,6 +66,7 @@ export function KachiRow({ kachiId, vm, readOnly, canDelete }: KachiRowProps) {
         <input
           type="text"
           className={`input-bira-toka${vm.isBiraFound ? ' is-found' : ''} ${K.biraInput}`}
+          ref={biraRef}
           id={`bira-toka-${rowId}`}
           defaultValue={vm.biraTokaVal}
           readOnly={readOnly}
@@ -67,7 +84,8 @@ export function KachiRow({ kachiId, vm, readOnly, canDelete }: KachiRowProps) {
             <div className="autocomplete-container relative w-full min-w-36 flex-auto" id={`ac-wrap-${rowId}`}>
               <input
                 type="text"
-                id={`cust-input-${rowId}`}
+                ref={custRef}
+          id={`cust-input-${rowId}`}
                 className={K.custInput}
                 placeholder="পাইকারের নাম বা কোড..."
                 defaultValue={vm.displayCustomerVal}
@@ -84,6 +102,7 @@ export function KachiRow({ kachiId, vm, readOnly, canDelete }: KachiRowProps) {
             <button
               type="button"
               className={`${K.saveWholesalerBtn} shrink-0`}
+              ref={saveBtnRef}
               id={`btn-save-cust-${rowId}`}
               style={{ display: vm.showSaveBtn ? 'inline-flex' : 'none' }}
               title="নতুন পাইকার হিসেবে সংরক্ষণ করুন"
@@ -100,7 +119,9 @@ export function KachiRow({ kachiId, vm, readOnly, canDelete }: KachiRowProps) {
         <input
           type="text"
           inputMode="decimal"
+          ref={qtyRef}
           id={`qty-input-${rowId}`}
+          enterKeyHint="next"
           className={K.qtyRateInput}
           placeholder="০০"
           defaultValue={vm.qtyVal}
@@ -114,7 +135,9 @@ export function KachiRow({ kachiId, vm, readOnly, canDelete }: KachiRowProps) {
         <input
           type="text"
           inputMode="decimal"
+          ref={rateRef}
           id={`rate-input-${rowId}`}
+          enterKeyHint="next"
           className={K.qtyRateInput}
           placeholder="দর"
           defaultValue={vm.rateVal}
@@ -130,6 +153,7 @@ export function KachiRow({ kachiId, vm, readOnly, canDelete }: KachiRowProps) {
       <td className={K.colNote}>
         <input
           type="text"
+          ref={noteRef}
           id={`note-input-${rowId}`}
           className={K.noteInput}
           defaultValue={row.note || ''}
